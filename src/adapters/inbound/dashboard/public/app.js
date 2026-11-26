@@ -38,7 +38,7 @@ async function loadProjects() {
         <div class="meta">
           <div class="name">${esc(p.name)}</div>
           <div class="path">${esc(p.root_path)}</div>
-          <div class="stats">${p.file_count} arquivos · ${p.symbol_count} símbolos · ${p.last_indexed ? 'indexado ' + esc(p.last_indexed) : 'não indexado'}</div>
+          <div class="stats">${p.file_count} arquivos · ${p.symbol_count} símbolos · ${p.last_indexed ? 'indexado ' + esc(p.last_indexed) : p.file_count ? 'estrutura indexada' : 'não indexado'}</div>
         </div>
         <div class="row">
           <button class="ghost btn-status" data-id="${p.id}">status</button>

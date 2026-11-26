@@ -177,6 +177,7 @@ test(
     await w.cli('docs', 'profile', 'manual', ...modelArgs);
     await w.cli('profile', w.repo, ...modelArgs);
     await w.cli('index', w.repo);
+    assert.match((await w.cli('status', w.repo)).stdout, /last indexed: \d{4}-\d{2}-\d{2}/);
     await w.cli('index', w.other, '--no-embeddings');
     const built = await route('/manual/index', {});
     assert.deepEqual(built.errors, []);

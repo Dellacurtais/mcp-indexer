@@ -145,6 +145,11 @@ export class SqliteGenerationStore implements GenerationPort {
           .run(id, scope, id, id, count.n);
         if (!changed.changes)
           throw Error('Index changed during build or coverage incomplete. Retry indexing.');
+        if (scope.startsWith('code:')) {
+          this.db
+            .prepare('UPDATE projects SET last_indexed=? WHERE id=?')
+            .run(new Date().toISOString(), Number(scope.slice(5)));
+        }
         const obsolete = this.db
           .prepare('SELECT id FROM rag_generations WHERE scope=? AND id<? AND id<>?')
           .all(scope, id, previous) as GenerationId[];
