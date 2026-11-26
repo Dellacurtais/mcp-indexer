@@ -7,6 +7,8 @@ import { Hono } from 'hono';
 import { loadConfig } from '../../../outbound/config/config.js';
 import { CodeIndexDB } from '../../../outbound/sqlite/db.js';
 
+import type { ExploreRunDetail, ExploreRunSummary } from './interfaces/explore.js';
+
 export const exploreApp = new Hono();
 
 function db(): CodeIndexDB {
@@ -20,7 +22,7 @@ exploreApp.get('/explore/runs', (c) => {
   const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50), 1), 200);
   const d = db();
   try {
-    return c.json({ runs: d.listExploreRuns(projectId, limit) });
+    return c.json({ runs: d.listExploreRuns(projectId, limit) satisfies ExploreRunSummary[] });
   } finally {
     d.close();
   }
@@ -34,7 +36,7 @@ exploreApp.get('/explore/runs/:id', (c) => {
   try {
     const run = d.getExploreRun(id);
     if (!run) return c.json({ error: 'not found' }, 404);
-    return c.json({ run });
+    return c.json({ run: run satisfies ExploreRunDetail });
   } finally {
     d.close();
   }

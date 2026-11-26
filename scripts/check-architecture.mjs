@@ -34,7 +34,7 @@ function isConstantValue(value) {
   );
 }
 
-const paths = readdirSync('src', { recursive: true }).filter((f) => /\.(?:ts|js|css|html)$/.test(f));
+const paths = readdirSync('src', { recursive: true }).filter((f) => /\.(?:ts|[cm]?jsx?|css|html)$/.test(f));
 const failures = [];
 let largest = { path: '', lines: 0 };
 for (const entry of paths) {
@@ -43,6 +43,7 @@ for (const entry of paths) {
   const lines = body.trimEnd().split(/\r?\n/).length;
   if (lines > largest.lines) largest = { path: file, lines };
   if (lines > 600) failures.push(file + ' has ' + lines + ' lines (maximum 600)');
+  if (/\.[cm]?jsx?$/.test(file)) failures.push(file + ' contains handwritten runtime JavaScript; use TypeScript');
   if (!file.endsWith('.ts')) continue;
   const ast = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true);
   const classes = ast.statements.some(ts.isClassDeclaration);

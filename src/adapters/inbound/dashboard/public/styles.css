@@ -82,5 +82,10 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .result-row .score { color: var(--accent); font-weight: 600; }
 .result-row .path { word-break: break-all; }
 
+.success { color: var(--ok); }
+button.model-card, .explore-run { text-align: left; }
+.explore-run { display: block; width: 100%; }
+.trail-snippet { max-height: 120px; }
+
 .device-code { margin: 8px 0; }
 .device-code code { font-size: 22px; letter-spacing: 3px; font-weight: 700; color: var(--accent); background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 14px; display: inline-block; font-family: ui-monospace, "SF Mono", Consolas, monospace; }

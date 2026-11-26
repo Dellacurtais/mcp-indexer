@@ -1,0 +1,281 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, before, test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { startDashboardBrowser } from './browser-fixture.js';
+import { selectTab, waitText } from './utils/browser.js';
+
+let dashboard: Awaited<ReturnType<typeof startDashboardBrowser>>;
+const cleanup: Array<() => void | Promise<void>> = [];
+before(async () => {
+  dashboard = await startDashboardBrowser(cleanup);
+});
+after(async () => {
+  for (const close of cleanup) await close();
+});
+
+test('projects register a folder, receive indexing events and search the resulting symbols', async (t) => {
+  const page = await dashboard.page(t);
+  await page.goto(dashboard.url + '/#unknown');
+  await waitText(page, '#projects-list', 'sample');
+  assert.equal(await page.locator('.tab.active').getAttribute('href'), '#projects');
+  await page.click('#btn-add-project');
+  await page.click('#btn-cancel-add');
+  await page.click('#btn-add-project');
+  await page.fill('#new-project-path', dashboard.newProject + '/missing');
+  await page.click('#btn-confirm-add');
+  await page.locator('#add-project-error').waitFor({ state: 'visible' });
+  await page.fill('#new-project-path', dashboard.newProject);
+  await page.click('#btn-confirm-add');
+  const row = page.locator('.project-row', { hasText: 'Frontend & docs' });
+  await row.getByRole('button', { name: 'status' }).click();
+  await waitText(page, '.project-row .stats', 'arq 0%');
+  // Exercise the real child process and event stream with offline structural indexing.
+  await page.route('**/api/projects/*/index', async (route) => {
+    assert.deepEqual(route.request().postDataJSON(), {});
+    const response = await route.fetch({ postData: { noEmbeddings: true } });
+    await route.fulfill({ response });
+  });
+  await row.getByRole('button', { name: 'Indexar' }).click();
+  await waitText(page, '#index-phase', 'done');
+  await waitText(page, '.project-row .stats', '1 arquivos');
+  await selectTab(page, 'search');
+  await page.locator('#search-project option', { hasText: 'Frontend & docs' }).waitFor({ state: 'attached' });
+  await page.selectOption('#search-project', dashboard.newProject);
+  await page.selectOption('#search-mode', 'fts');
+  await page.selectOption('#search-type', 'symbols');
+  await page.fill('#search-query', 'openPanel');
+  await page.click('#btn-search');
+  await waitText(page, '#search-results .kind', 'openPanel');
+  await waitText(page, '#search-results .path', 'panel.ts:1');
+  await page.selectOption('#search-type', 'files');
+  await page.fill('#search-query', 'panel');
+  await page.click('#btn-search');
+  await waitText(page, '#search-results .kind', '[file]');
+  await page.goBack();
+  await page.locator('#view-projects').waitFor({ state: 'visible' });
+});
+
+test('documentation registers, indexes, links, searches and reads the selected collection', async (t) => {
+  const page = await dashboard.page(t);
+  await page.goto(dashboard.url + '/#docs');
+  await waitText(page, '#doc-coverage', 'primeira fonte');
+  await page.fill('#doc-name', 'manual do painel');
+  await page.fill('#doc-source', dashboard.workspace.docs);
+  await page.click('#doc-add');
+  await waitText(page, '#doc-coverage', pathToFileURL(dashboard.workspace.docs).href);
+  await dashboard.runCli(
+    'docs',
+    'profile',
+    'manual do painel',
+    'remote',
+    '--model',
+    'fixture',
+    '--revision',
+    'r1',
+    '--dimensions',
+    '2',
+    '--endpoint',
+    dashboard.embeddingUrl,
+  );
+  await page.click('#doc-index');
+  await waitText(page, '#doc-status', 'Indexação concluída.');
+  await page.fill('#doc-project', dashboard.workspace.repo);
+  await page.click('#doc-link');
+  await waitText(page, '#doc-status', 'Projeto vinculado.');
+  await page.fill('#doc-question', 'restoreCache');
+  await page.click('#doc-find');
+  const passage = page.locator('#doc-hits button').filter({ hasText: 'Restaurar cache' }).first();
+  await passage.click();
+  await waitText(page, '#doc-preview', 'recupera as entradas do cache');
+  const offsets: string[] = [];
+  await page.route('**/api/docs/*/read/**', async (route) => {
+    const offset = new URL(route.request().url()).searchParams.get('offset')!;
+    offsets.push(offset);
+    await route.fulfill({
+      json:
+        offset === '0' ? { content: 'parte A ', next_offset: 8 } : { content: 'parte B', next_offset: null },
+    });
+  });
+  await passage.click();
+  await waitText(page, '#doc-preview', 'parte A parte B');
+  assert.deepEqual(offsets, ['0', '8']);
+  await page.click('#doc-unlink');
+  await waitText(page, '#doc-status', 'Vínculo removido.');
+});
+
+test('configuration saves model choices and keeps stored credentials when other fields change', async (t) => {
+  const page = await dashboard.page(t);
+  const model = {
+    id: 'regional',
+    resolvedId: 'us.regional',
+    label: 'Modelo <regional>',
+    needsInference: true,
+    price: { inPerMTok: 1, outPerMTok: 2 },
+    provider: 'AWS',
+    supportsStream: true,
+  };
+  let available = true;
+  await page.route('**/api/models', (route) =>
+    route.fulfill({
+      json: available
+        ? { models: [model], region: 'us-east-1' }
+        : { models: [], error: 'Catálogo indisponível', hint: 'Tente novamente' },
+    }),
+  );
+  await page.route('**/api/config/test-aws', (route) => {
+    assert.deepEqual(route.request().postDataJSON(), {
+      region: 'us-east-1',
+      model: 'us.regional',
+      inference: true,
+    });
+    return route.fulfill({ json: { ok: true, stage: 'converse', modelsFound: 1, modelId: 'us.regional' } });
+  });
+  await page.goto(dashboard.url + '/#config');
+  await waitText(page, '#env-path', dashboard.settings);
+  assert.equal(await page.inputValue('#aws-secret-access-key'), '');
+  await page.click('#btn-toggle-secret');
+  assert.equal(await page.locator('#aws-secret-access-key').getAttribute('type'), 'text');
+  await page.fill('#aws-region', 'us-east-1');
+  await page.selectOption('#enrich-provider', 'bedrock');
+  await page.getByRole('button', { name: /Modelo <regional>/ }).click();
+  await page.selectOption('#explorer-model', 'regional');
+  await page.click('#btn-test-aws');
+  await waitText(page, '#aws-test-result', 'converse: us.regional');
+  const saved = page.waitForRequest(
+    (request) => request.url().endsWith('/api/config') && request.method() === 'POST',
+  );
+  await page.click('#btn-save-config');
+  const updates = (await saved).postDataJSON();
+  assert.equal(updates.AWS_SECRET_ACCESS_KEY, undefined);
+  assert.equal(updates.AWS_SESSION_TOKEN, undefined);
+  assert.equal(updates.CODE_CONTEXT_ANALYSIS_INFERENCE, '1');
+  assert.equal(updates.CODE_CONTEXT_EXPLORER_MODEL, 'regional');
+  await waitText(page, '#config-save-result', 'salvo');
+  available = false;
+  await page.click('#btn-refresh-models');
+  await waitText(page, '#models-status', 'Catálogo indisponível');
+  await page.fill('#aws-session-token', 'updated-fixture');
+  await page.click('#btn-save-config');
+  await page.waitForFunction(
+    () => !(document.querySelector('#btn-save-config') as HTMLButtonElement).disabled,
+  );
+  const env = readFileSync(dashboard.settings, 'utf8');
+  assert.match(env, /^AWS_SECRET_ACCESS_KEY=fixture-secret$/m);
+  assert.match(env, /^AWS_SESSION_TOKEN=updated-fixture$/m);
+  assert.match(env, /^CODE_CONTEXT_ANALYSIS_MODEL=regional$/m);
+  assert.match(env, /^CODE_CONTEXT_EXPLORER_MODEL=regional$/m);
+});
+
+test('Copilot handles an expired device code, authorization, model selection and logout', async (t) => {
+  const page = await dashboard.page(t);
+  let connected = false;
+  let expired = true;
+  let polls = 0;
+  await page.route('**/api/models', (route) => route.fulfill({ json: { models: [] } }));
+  await page.route('**/api/copilot/status', (route) =>
+    route.fulfill({ json: { connected, login: connected ? 'fixture-user' : null } }),
+  );
+  await page.route('**/api/copilot/login/start', (route) =>
+    route.fulfill({
+      json: {
+        loginId: 'fixture/login',
+        user_code: 'ABCD',
+        verification_uri: 'https://github.com/login/device',
+        interval: 1,
+      },
+    }),
+  );
+  await page.route('**/api/copilot/login/status?*', (route) => {
+    assert.equal(new URL(route.request().url()).searchParams.get('loginId'), 'fixture/login');
+    if (expired) return route.fulfill({ status: 404, json: { status: 'unknown' } });
+    connected = ++polls === 2;
+    return route.fulfill({ json: { status: connected ? 'connected' : 'pending', interval: 1 } });
+  });
+  await page.route('**/api/copilot/models', (route) =>
+    route.fulfill({
+      json: {
+        models: [
+          {
+            id: 'copilot-test',
+            label: 'Modelo Copilot',
+            resolvedId: 'copilot-test',
+            provider: 'GitHub Copilot',
+            needsInference: false,
+            supportsStream: true,
+            price: { inPerMTok: 0, outPerMTok: 0 },
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/copilot/logout', (route) => {
+    connected = false;
+    return route.fulfill({ json: { connected } });
+  });
+  await page.goto(dashboard.url + '/#config');
+  await waitText(page, '#copilot-state', 'Não conectado');
+  await page.selectOption('#enrich-provider', 'copilot');
+  await waitText(page, '#models-status', 'Conecte o Copilot');
+  await page.click('#btn-copilot-connect');
+  await waitText(page, '#copilot-poll', 'expirou');
+  expired = false;
+  await page.click('#btn-copilot-connect');
+  await waitText(page, '#copilot-code', 'ABCD');
+  assert.equal(await page.getAttribute('#copilot-uri', 'href'), 'https://github.com/login/device');
+  await waitText(page, '#copilot-state', 'fixture-user');
+  await page.getByRole('button', { name: /Modelo Copilot/ }).click();
+  await page.click('#btn-copilot-disconnect');
+  await waitText(page, '#copilot-state', 'Não conectado');
+  await waitText(page, '#models-status', 'Conecte o Copilot');
+});
+
+test('a slower earlier search cannot replace the latest results', async (t) => {
+  const page = await dashboard.page(t);
+  await page.goto(dashboard.url + '/#search');
+  await page.locator('#search-project option', { hasText: 'sample' }).waitFor({ state: 'attached' });
+  await page.selectOption('#search-project', { label: 'sample' });
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/search', async (route) => {
+    const { query } = route.request().postDataJSON();
+    if (query === 'primeira') await delayed;
+    await route.fulfill({
+      json: { results: [{ type: 'file', score: 1, data: { path: query + '.ts', language: 'ts' } }] },
+    });
+  });
+  const first = page.waitForRequest((request) => request.url().endsWith('/api/search'));
+  await page.fill('#search-query', 'primeira');
+  await page.click('#btn-search');
+  await first;
+  await page.fill('#search-query', 'segunda');
+  await page.click('#btn-search');
+  await waitText(page, '#search-results', 'segunda.ts');
+  const old = page.waitForResponse(
+    (res) => res.url().endsWith('/api/search') && res.request().postDataJSON().query === 'primeira',
+  );
+  release();
+  await (await old).finished();
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  assert.deepEqual(await page.locator('#search-results .path').allTextContents(), ['segunda.ts']);
+});
+
+test('Explorer reads persisted metrics, tool calls and the report for the selected project', async (t) => {
+  const page = await dashboard.page(t);
+  await page.goto(dashboard.url + '/#explore');
+  await page.locator('#explore-project option', { hasText: 'sample' }).waitFor({ state: 'attached' });
+  await page.selectOption('#explore-project', { label: 'sample' });
+  await page.getByRole('button', { name: /Investigar <cache> & relatório/ }).click();
+  await waitText(page, '#explore-detail-meta', '1.250');
+  await waitText(page, '#explore-detail-meta', '1.3s');
+  await waitText(page, '#explore-detail-trail', 'restoreCache');
+  assert.equal(await page.textContent('#explore-detail-report'), 'Primeira linha\nSegunda linha');
+  await page.click('#btn-explore-close');
+  await page.locator('#explore-detail').waitFor({ state: 'hidden' });
+  await page.click('#btn-explore-refresh');
+  await waitText(page, '#explore-runs', 'Investigar <cache>');
+});

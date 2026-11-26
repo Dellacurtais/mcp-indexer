@@ -1,0 +1,67 @@
+import type { EnvFile } from '../../interfaces/env-file.js';
+import type { DashboardClient } from '../http/dashboard-client.js';
+import type { DashboardPanel } from '../interfaces/dashboard-panel.js';
+import { bindAction, byId, errorMessage, feedback } from '../utils/dom.js';
+import { AwsCredentials } from './aws-credentials.js';
+import { CONFIG_API } from './constants/providers.js';
+import { CopilotConnection } from './copilot-connection.js';
+import { ModelPicker } from './model-picker.js';
+
+export class ConfigurationPanel implements DashboardPanel {
+  private readonly models: ModelPicker;
+  private readonly copilot: CopilotConnection;
+  private readonly aws: AwsCredentials;
+  private readonly budget = byId<HTMLInputElement>('budget');
+  private readonly exec = byId<HTMLInputElement>('enable-exec');
+  private readonly saveButton = byId<HTMLButtonElement>('btn-save-config');
+  private revision = 0;
+
+  constructor(private readonly http: DashboardClient) {
+    this.copilot = new CopilotConnection(http, () => void this.models.refresh());
+    this.models = new ModelPicker(http, () => this.copilot.connected);
+    this.aws = new AwsCredentials(http, () => this.models.bedrockModel());
+    bindAction(
+      this.saveButton,
+      () => this.save(),
+      (error) => feedback(byId('config-save-result'), '✗ ' + errorMessage(error), 'error'),
+    );
+  }
+
+  async activate(): Promise<void> {
+    const revision = ++this.revision;
+    this.saveButton.disabled = true;
+    const [config] = await Promise.all([this.http.get<EnvFile>(CONFIG_API), this.copilot.refresh()]);
+    if (revision !== this.revision) return;
+    this.restore(config);
+    this.saveButton.disabled = false;
+    await this.models.refresh();
+  }
+
+  showError(error: unknown): void {
+    feedback(byId('models-status'), 'Erro: ' + errorMessage(error), 'error');
+  }
+
+  private restore(config: EnvFile): void {
+    byId('env-path').textContent = config.path;
+    this.aws.restore(config.values);
+    this.budget.value = config.values.MCP_INDEX_BUDGET ?? '';
+    this.exec.checked = config.values.MCP_EXEC === '1';
+    this.models.restore(config.values);
+  }
+
+  private async save(): Promise<void> {
+    const revision = ++this.revision;
+    const out = byId('config-save-result');
+    feedback(out, 'salvando…');
+    const config = await this.http.post<EnvFile>(CONFIG_API, {
+      ...this.aws.settings(),
+      ...this.models.settings(),
+      MCP_INDEX_BUDGET: this.budget.value,
+      MCP_EXEC: this.exec.checked ? '1' : '',
+    });
+    if (revision !== this.revision) return;
+    this.restore(config);
+    feedback(out, '✔ salvo — reinicie o code-context serve no editor para aplicar.', 'success');
+    await this.models.refresh();
+  }
+}

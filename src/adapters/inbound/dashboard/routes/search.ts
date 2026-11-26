@@ -50,11 +50,9 @@ searchApp.post('/search', async (c) => {
       type: body.type ?? 'all',
       limit: Math.max(1, Math.min(body.limit ?? 15, 50)),
     });
-    const results: SearchHit[] = raw.map((r) => ({
-      type: r.type as 'file' | 'symbol',
-      score: r.score,
-      data: r.data as unknown as Record<string, unknown>,
-    }));
+    const results: SearchHit[] = raw.map(({ data, score }) =>
+      'file_path' in data ? { type: 'symbol', score, data } : { type: 'file', score, data },
+    );
     return c.json({ results, project: opened.project.name });
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : String(e), results: [] as SearchHit[] }, 500);

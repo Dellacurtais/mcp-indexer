@@ -273,8 +273,6 @@ test(
       await w.cli('docs', 'index', 'lexical', '--no-embeddings');
       const degraded = await route('/lexical/search', { query: 'restoreCache', mode: 'vector' });
       assert.ok(degraded.hits.length && degraded.diagnostics.degraded.length);
-      for (const asset of ['/', '/app.js', '/browser/docs-panel.js', '/browser/utils/docs-panel.js'])
-        assert.equal((await dash.request(asset)).status, 200);
     } finally {
       await Promise.all([collection.close(), allowed.close(), excluded.close()]);
     }

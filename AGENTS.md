@@ -22,6 +22,13 @@ Estas regras valem em todo o repositório, inclusive durante a reescrita de arqu
 - Em `adapters/outbound/sources/`, a referência `robotsParser`, o identificador do coletor e os limites de coleta ficam em `constants/web-source.ts`. O contrato de leitura das regras fica em `interfaces/robots-policy.ts` e as operações de HTTP em `utils/web-source.ts`.
 - Leve para `constants/` também os limites fixos declarados dentro de métodos. Use variáveis locais para valores calculados em cada chamada. Mantenha sessões, conexões e registros de handlers junto ao componente que gerencia seu ciclo de vida.
 
+## Painel local
+
+- Escreva o código executável de `src/` em TypeScript. O navegador inicia em `src/adapters/inbound/dashboard/browser/main.ts`. Organize cada aba em sua pasta de funcionalidade e mantenha a navegação em `browser/navigation/`.
+- Coloque contratos HTTP compartilhados com as rotas em `dashboard/routes/interfaces/`. Coloque tipos de estado, auxiliares e valores fixos de cada funcionalidade nas respectivas pastas `interfaces/`, `utils/` e `constants/`. Importe os tipos de domínio e os contratos HTTP com `import type`.
+- Mantenha HTML, CSS e recursos estáticos em `dashboard/public/`. O navegador carrega os módulos ES compilados de `dist/adapters/inbound/dashboard/browser/`. Preserve o carregamento pelo comando instalado `code-context ui`.
+- Ao mudar as abas, execute também `pnpm test:dashboard:browser`. Use `pnpm exec playwright-core install chromium` para instalar o navegador de teste ou indique um Chrome local com `DASHBOARD_CHROME_EXECUTABLE`.
+
 ## Tamanho e manutenção
 
 - Procure manter cada arquivo de código-fonte abaixo de **500 linhas físicas**. Ao se aproximar de 500, divida por responsabilidade. **600 linhas físicas é o máximo por arquivo**.
