@@ -1,3 +1,7 @@
+import { Worker } from 'node:worker_threads';
+import { createRequire } from 'node:module';
+import { once } from 'node:events';
+import { CodeIndexDB } from '../dist/adapters/outbound/sqlite/db.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync, unlinkSync, renameSync } from 'node:fs';
@@ -296,5 +300,38 @@ test('a live stdio reader sees watched code edits and deletion', { timeout: 4500
     await until(async () => !(await search('newSnapshotName')));
   } finally {
     await client.close();
+  }
+});
+
+test('a structural write reserves the WAL writer before reading the previous file revision', async (t) => {
+  const w = fixture(t),
+    db = new CodeIndexDB(w.env.MCP_INDEX_DB);
+  const project = db.createProject('sample', w.repo);
+  const flags = new Int32Array(new SharedArrayBuffer(8));
+  const worker = new Worker(
+    "const {workerData,parentPort}=require('node:worker_threads'); const sqlite = require(workerData.driver);const db=new sqlite(workerData.path);db.pragma('busy_timeout = 80');const flags=new Int32Array(workerData.flags);parentPort.postMessage('ready');Atomics.wait(flags,0,0,5000);let code=2;try{db.prepare('UPDATE projects SET description=? WHERE id=?').run('other writer',workerData.id);}catch(error){code=error.code==='SQLITE_BUSY'?1:3;}finally{db.close();Atomics.store(flags,1,code);Atomics.notify(flags,1);}",
+    {
+      eval: true,
+      workerData: {
+        driver: createRequire(import.meta.url).resolve('better-sqlite3'),
+        path: w.env.MCP_INDEX_DB,
+        flags: flags.buffer,
+        id: project.id,
+      },
+    },
+  );
+  try {
+    await once(worker, 'message');
+    db.indexTransaction(project.id, () => {
+      db.raw().prepare('SELECT description FROM projects WHERE id=?').get(project.id);
+      Atomics.store(flags, 0, 1);
+      Atomics.notify(flags, 0);
+      Atomics.wait(flags, 1, 0, 5000);
+      assert.equal(Atomics.load(flags, 1), 1);
+      db.raw().prepare('UPDATE projects SET description=? WHERE id=?').run('primary writer', project.id);
+    });
+  } finally {
+    await worker.terminate();
+    db.close();
   }
 });

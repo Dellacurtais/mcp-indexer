@@ -69,7 +69,7 @@ export class CodeIndexDB {
     return this.connections.codeVectorStoreFor(id, central);
   }
   transaction<T>(fn: () => T): T {
-    return this.db.transaction(fn)();
+    return this.db.transaction(fn).immediate();
   }
 
   // ─── Projects ───────────────────────────────────────────────────

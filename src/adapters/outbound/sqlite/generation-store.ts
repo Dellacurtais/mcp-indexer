@@ -100,32 +100,36 @@ export class SqliteGenerationStore implements GenerationPort {
       `INSERT INTO ${table(id)}(rowid,embedding,kind) SELECT ?,embedding,kind FROM ${table(old)} WHERE rowid=?`,
     );
     const insert = this.db.prepare('INSERT INTO rag_items(gen,item_key,entity,kind,hash) VALUES(?,?,?,?,?)');
-    return this.db.transaction(() => {
-      const found = new Set<string>();
-      for (const item of items) {
-        const previous = find.get(old, item.key, item.hash) as RowId | undefined;
-        if (!previous) continue;
-        const row = insert.run(id, item.key, item.entity, item.kind, item.hash);
-        if (!copy.run(BigInt(row.lastInsertRowid), BigInt(previous.rowid)).changes)
-          throw Error('Previous generation has a missing vector');
-        found.add(item.key);
-      }
-      return found;
-    })();
+    return this.db
+      .transaction(() => {
+        const found = new Set<string>();
+        for (const item of items) {
+          const previous = find.get(old, item.key, item.hash) as RowId | undefined;
+          if (!previous) continue;
+          const row = insert.run(id, item.key, item.entity, item.kind, item.hash);
+          if (!copy.run(BigInt(row.lastInsertRowid), BigInt(previous.rowid)).changes)
+            throw Error('Previous generation has a missing vector');
+          found.add(item.key);
+        }
+        return found;
+      })
+      .immediate();
   }
   write(id: number, items: IndexItem[], vectors: number[][], dimensions: number): void {
     if (items.length !== vectors.length) throw Error('Embedding count differs from input count');
     const insert = this.db.prepare('INSERT INTO rag_items(gen,item_key,entity,kind,hash) VALUES(?,?,?,?,?)');
     const put = this.db.prepare(`INSERT INTO ${table(id)}(rowid,embedding,kind) VALUES(?,?,?)`);
-    this.db.transaction(() => {
-      items.forEach((item, i) => {
-        const values = vectors[i];
-        if (values.length !== dimensions || !values.every(Number.isFinite))
-          throw Error('Invalid vector dimensions or values');
-        const row = insert.run(id, item.key, item.entity, item.kind, item.hash);
-        put.run(BigInt(row.lastInsertRowid), new Float32Array(values), item.kind);
-      });
-    })();
+    this.db
+      .transaction(() => {
+        items.forEach((item, i) => {
+          const values = vectors[i];
+          if (values.length !== dimensions || !values.every(Number.isFinite))
+            throw Error('Invalid vector dimensions or values');
+          const row = insert.run(id, item.key, item.entity, item.kind, item.hash);
+          put.run(BigInt(row.lastInsertRowid), new Float32Array(values), item.kind);
+        });
+      })
+      .immediate();
   }
   publish(scope: Scope, id: number): void {
     this.db

@@ -169,7 +169,8 @@ export class SqliteConnections {
 
   /** Run `fn` in a transaction on the ROUTED handle for a project (index writes). */
   indexTransaction<T>(projectId: number, fn: () => T): T {
-    return this.idx(projectId).transaction(fn)();
+    // Reserve the writer before reading the file row so a second WAL writer cannot invalidate the snapshot.
+    return this.idx(projectId).transaction(fn).immediate();
   }
 
   /**
