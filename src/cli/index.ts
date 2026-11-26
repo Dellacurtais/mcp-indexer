@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { registerDocs } from '../adapters/inbound/cli/docs.js';
+import { serveCollection } from '../adapters/inbound/mcp/serve-collection.js';
 import { Command } from 'commander';
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +15,7 @@ import { runLogin } from './commands/login.js';
 import { runStatus, runSearch, runProjects } from './commands/query.js';
 
 const program = new Command();
+registerDocs(program);
 program
   .name(process.env.MCP_SERVER_NAME ?? 'code-context')
   .description('Index a project and serve dense code-retrieval tools over MCP');
@@ -27,7 +30,7 @@ program
   .argument('[root]', 'project root to index (default: current directory)')
   .option('--no-embeddings', 'structural + FTS only (skip local embeddings)')
   .option('--watch', 'keep watching for changes after indexing (incremental)')
-  .action(async (root: string | undefined, opts: { embeddings?: boolean; watch?: boolean }) => {
+  .action(async (root: string | undefined, opts: { embeddings?: boolean; watch?: boolean; collection?: string }) => {
     await runIndex(root, { noEmbeddings: opts.embeddings === false, watch: !!opts.watch });
   });
 
@@ -39,8 +42,10 @@ program
     'project root to serve; omit to auto-detect from the editor\'s MCP workspace roots (VS Code)',
   )
   .option('--no-embeddings', 'do not seed local embeddings (FTS-only retrieval)')
+  .option('--collection <name>', 'serve only this documentation collection')
   .option('--no-watch', 'do not run the incremental file watcher')
-  .action(async (root: string | undefined, opts: { embeddings?: boolean; watch?: boolean }) => {
+  .action(async (root: string | undefined, opts: { embeddings?: boolean; watch?: boolean; collection?: string }) => {
+    if(opts.collection) { if(root) throw Error('Choose a project root or a collection'); return serveCollection(opts.collection); }
     await runServe(root, { noEmbeddings: opts.embeddings === false, watch: opts.watch !== false });
   });
 

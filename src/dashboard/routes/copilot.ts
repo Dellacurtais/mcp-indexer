@@ -8,7 +8,7 @@
  * the final tokens land).
  */
 import { Hono } from 'hono';
-import { createAndSeedProviderStore } from '@ctx/indexer/bootstrap/index.js';
+import { createAndSeedProviderStore } from '@ctx/indexer/bootstrap/provider-store.js';
 import { loadConfig } from '@ctx/shared/utils/config.js';
 import { startDeviceFlow, pollDeviceFlow, exchangeForCopilotToken } from '@ctx/llm/copilot/oauth.js';
 import { listCopilotModels } from '@ctx/llm/copilot/models.js';

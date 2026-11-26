@@ -1,4 +1,5 @@
 import type { DB } from '../types.js';
+import { migrateRag } from '../../../adapters/outbound/sqlite/rag-schema.js';
 import { BASELINE_DDL } from './baseline.js';
 
 /**
@@ -15,4 +16,5 @@ export function initSchema(db: DB): void {
   // Stamp the collapsed-baseline version so getSchemaVersion() is meaningful
   // (the historical migration runner is a no-op). Idempotent.
   db.prepare("INSERT OR IGNORE INTO schema_version (version, name) VALUES (1, 'baseline')").run();
+  migrateRag(db);
 }

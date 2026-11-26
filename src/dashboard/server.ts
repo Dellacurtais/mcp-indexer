@@ -11,6 +11,7 @@
  *   /api/search       — hybrid search playground
  *   /* (fallback)      — static frontend from src/dashboard/public
  */
+import { documentRoutes } from '../adapters/inbound/dashboard/document-routes.js';
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { readFile } from 'node:fs/promises';
@@ -80,6 +81,8 @@ async function serveAsset(urlPath: string): Promise<{ body: Buffer; mime: string
 export function buildDashboardApp(): Hono {
   const app = new Hono();
 
+  app.route('/api/docs',documentRoutes);
+  app.get('/docs-panel.js',async c=>c.body(await readFile(new URL('../adapters/inbound/dashboard/browser/docs-panel.js',import.meta.url),'utf8'),200,{'Content-Type':'text/javascript; charset=utf-8'}));
   // API routes
   app.route('/api/projects', projectsApp);
   app.route('/api', configApp); // /api/config, /api/models, /api/config/test-aws
@@ -91,12 +94,12 @@ export function buildDashboardApp(): Hono {
   app.get('*', async (c) => {
     const asset = await serveAsset(c.req.path);
     if (asset) {
-      return new Response(asset.body, { headers: { 'Content-Type': asset.mime } });
+      return new Response(new Uint8Array(asset.body), { headers: { 'Content-Type': asset.mime } });
     }
     // SPA fallback for unknown non-asset paths
     const html = await serveAsset('/index.html');
     if (html) {
-      return new Response(html.body, { headers: { 'Content-Type': html.mime } });
+      return new Response(new Uint8Array(html.body), { headers: { 'Content-Type': html.mime } });
     }
     return c.text('dashboard frontend not found — public dir: ' + PUBLIC_DIR, 500);
   });

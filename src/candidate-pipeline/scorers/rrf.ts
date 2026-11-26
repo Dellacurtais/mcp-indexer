@@ -25,6 +25,7 @@ export interface Rankable {
 export interface RankedSource<T extends Rankable> {
   /** Optional name for diagnostics — e.g. 'fts' / 'vector'. */
   name?: string;
+  weight?: number;
   items: T[];
 }
 
@@ -48,9 +49,12 @@ export function rrfMerge<T extends Rankable>(
   const scoreMap = new Map<string, T & { rrfScore: number }>();
 
   for (const src of sources) {
+    const voted = new Set<string>();
     for (let rank = 0; rank < src.items.length; rank++) {
       const item = src.items[rank];
-      const score = 1 / (k + rank + 1);
+      if (voted.has(item.candidateId)) continue;
+      voted.add(item.candidateId);
+      const score = (src.weight ?? 1) / (k + voted.size);
       const existing = scoreMap.get(item.candidateId);
       if (existing) {
         existing.rrfScore += score;

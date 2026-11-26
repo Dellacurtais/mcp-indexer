@@ -1,4 +1,4 @@
-import type { SearchDiagnostics } from '@ctx/indexer/search/hybrid.js';
+import type { SearchDiagnostics } from '../../application/ports/code-corpus.js';
 
 /** Subset of EmbeddingCoverage the trailer needs (lazy — only on zero/degraded results). */
 export interface CoverageCounts {

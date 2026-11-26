@@ -1,3 +1,4 @@
+import { docTools } from '../../adapters/inbound/mcp/document-tools.js';
 import type { McpTool } from '../tool.js';
 import { projectTools } from './projects.js';
 import { searchTools } from './search.js';
@@ -21,6 +22,7 @@ import { execTools } from './exec.js';
 export const allTools: McpTool[] = [
   ...projectTools,
   ...searchTools,
+  ...docTools,
   ...fileTools,
   ...symbolTools,
   ...packTools,

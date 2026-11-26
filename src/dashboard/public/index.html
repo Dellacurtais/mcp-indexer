@@ -11,6 +11,7 @@
     <div class="brand">code-context</div>
     <nav class="tabs">
       <a href="#projects" class="tab" data-tab="projects">Projetos</a>
+      <a href="#docs" class="tab" data-tab="docs">Documentação</a>
       <a href="#config" class="tab" data-tab="config">Configuração</a>
       <a href="#search" class="tab" data-tab="search">Busca</a>
       <a href="#explore" class="tab" data-tab="explore">Explorer</a>
@@ -48,6 +49,13 @@
       </div>
     </section>
 
+    <section id="view-docs" class="view hidden">
+      <div class="view-head"><h2>Documentação</h2></div>
+      <div class="card"><h3>Cadastrar fonte</h3><label>Coleção<input id="doc-name"></label><label>Arquivo, pasta ou site<input id="doc-source"></label><div class="row"><label>Profundidade do site<input id="doc-depth" type="number" min="0" max="8" value="2"></label><label>Limite de páginas<input id="doc-pages" type="number" min="1" max="1000" value="100"></label></div><button id="doc-add" class="primary">Cadastrar fonte</button></div>
+      <div class="card"><label>Coleção selecionada<select id="doc-collection"></select></label><pre id="doc-coverage"></pre><button id="doc-index" class="primary">Indexar coleção</button><label>Pasta do projeto<input id="doc-project"></label><button id="doc-link">Vincular projeto</button> <button id="doc-unlink" class="ghost">Remover vínculo</button></div>
+      <div class="card"><label>Pesquisar nesta coleção<input id="doc-question"></label><button id="doc-find">Pesquisar</button><p id="doc-status" role="status"></p><div id="doc-hits"></div><pre id="doc-preview"></pre></div>
+    </section>
+    <script type="module" src="/docs-panel.js"></script>
     <!-- Configuração -->
     <section id="view-config" class="view hidden">
       <div class="view-head"><h2>Configuração</h2></div>

@@ -18,7 +18,7 @@ function activateTab(tab) {
 window.addEventListener('hashchange', () => activateTab(currentTab()));
 function currentTab() {
   const t = (location.hash || '#projects').slice(1);
-  return ['projects', 'config', 'search', 'explore'].includes(t) ? t : 'projects';
+  return ['projects', 'config', 'search', 'explore', 'docs'].includes(t) ? t : 'projects';
 }
 
 // ─── projects ─────────────────────────────────────────────────────────────────

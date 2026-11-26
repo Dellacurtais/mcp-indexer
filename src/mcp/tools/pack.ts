@@ -21,12 +21,13 @@ const pack_context = defineTool({
     type: 'object',
     properties: {
       project_name: { type: 'string' },
+      sources: { type: 'array', items: { type: 'string', enum: ['code','docs'] } },
       query: { type: 'string', description: 'natural language or an identifier' },
       limit: { type: 'number', description: 'max ranked hits (default 12, max 30)' },
     },
     required: ['project_name', 'query'],
   },
-  handler: withProject(async (args, { hybridSearch, db }, project) => {
+  handler: withProject(async (args, { hybridSearch, db, runtime, projectId }, project) => {
     // Accept `task` as an alias for `query` — the instructions phrase it as "the
     // task", so a model occasionally passes that key.
     const query = String(args.query ?? args.task ?? '').trim();
@@ -34,13 +35,18 @@ const pack_context = defineTool({
       return 'pack_context needs a non-empty "query" — the task in plain language (e.g. "how does the reranker work") or a symbol name.';
     }
     const limit = Math.min(Math.max(Number(args.limit ?? 12), 1), 30);
+    const sources = args.sources ?? ['code'];
+    if(!Array.isArray(sources) || !sources.length || sources.some(s=>s!=='docs'&&s!=='code')) throw Error('Invalid context sources');
+    const docs=sources.includes('docs')?await runtime.rag.query.search({projectId},query,{limit:Math.min(4,limit)}):null;
+    const evidence=docs?'## Documentation\n'+docs.hits.map(h=>h.uri+' · '+h.heading+' ['+h.id+']\n'+h.snippet.slice(0,200)).join('\n')+'\n':'';
+    if(!sources.includes('code'))return evidence;
     const results = await hybridSearch.search(project.id, project.name, query, {
       mode: 'auto',
       type: 'all',
       limit,
     });
     if (results.length === 0) {
-      return `No matches for "${query}". Try fewer/broader keywords, or grep_code for an exact string.`;
+      return evidence + `No matches for "${query}". Try fewer/broader keywords, or grep_code for an exact string.`;
     }
 
     const hitLines: string[] = [];
@@ -79,6 +85,7 @@ const pack_context = defineTool({
     return [
       `# context for: ${query}`,
       '',
+      evidence,
       `## ranked hits (${results.length})`,
       ...hitLines,
       '',

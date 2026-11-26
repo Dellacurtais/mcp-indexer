@@ -30,6 +30,7 @@
     "@huggingface/transformers": "^4.2.0",
     "@modelcontextprotocol/sdk": "^1.12.1",
     "better-sqlite3": "^11.8.1",
+    "cheerio": "1.2.0",
     "chokidar": "^4.0.3",
     "commander": "^13.1.0",
     "dotenv": "^17.4.0",
@@ -37,8 +38,10 @@
     "hono": "^4.7.5",
     "ignore": "^7.0.4",
     "minimatch": "^10.0.1",
+    "robots-parser": "3.0.1",
     "sqlite-vec": "^0.1.9",
     "tree-sitter-wasms": "^0.1.13",
+    "unpdf": "1.6.2",
     "web-tree-sitter": "^0.24.7",
     "zod": "^3.24.2"
   },

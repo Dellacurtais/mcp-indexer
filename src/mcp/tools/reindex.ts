@@ -3,8 +3,6 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { defineTool, type McpTool } from '../tool.js';
 import { resolveProject } from '../utils.js';
-import { runStructuralIndex } from '@ctx/indexer/indexer/structural.js';
-import { runEmbedBackfill } from '@ctx/indexer/embed-backfill.js';
 
 /**
  * On-demand (re)index, callable by the agent (Copilot / Claude Code) so the user
@@ -78,14 +76,7 @@ const reindex = defineTool({
     indexing.add(project.id);
     void (async () => {
       try {
-        await runStructuralIndex(ctx.db, project.id, {});
-        await runEmbedBackfill(
-          ctx.db,
-          { id: project.id, name: project.name },
-          root,
-          ctx.embeddingService,
-          ctx.vectorStore,
-        );
+        await ctx.runtime.index(project.id,root,ctx.embeddingsOn);
       } catch (e) {
         process.stderr.write(
           `[code-context] reindex error: ${e instanceof Error ? e.message : String(e)}\n`,

@@ -4,8 +4,6 @@
  * Re-runnable (incremental via content/semantic hashes). With `--watch` it stays
  * alive and keeps the index fresh incrementally.
  */
-import { runStructuralIndex } from '@ctx/indexer/indexer/structural.js';
-import { runEmbedBackfill } from '@ctx/indexer/embed-backfill.js';
 import { disposeIndexerProcessResources } from '@ctx/indexer/bootstrap/dispose.js';
 import { resolveRoot, openProject, startIncrementalWatch, log } from './shared.js';
 
@@ -19,33 +17,8 @@ export async function runIndex(rootArg: string | undefined, opts: IndexOpts): Pr
   const opened = openProject(root, opts);
 
   log(`indexing ${opened.project.name} (${root}) …`);
-  const res = await runStructuralIndex(opened.db, opened.project.id, {
-    onProgress: (p) =>
-      process.stderr.write(`\r  ${p.phase} ${p.current ?? ''}/${p.total ?? ''}            `),
-  });
-  process.stderr.write('\n');
-  log(`indexed ${res.indexed}/${res.totalFiles} files (${res.errorCount} errors, ${res.durationMs}ms)`);
-
-  if (opened.embeddingsOn) {
-    const fp = opened.ctx.embeddingService.fingerprint?.() ?? '';
-    log(
-      fp && !/^local|e5|xenova/i.test(fp)
-        ? `embedding via ${fp} (remote backend) …`
-        : 'embedding (first run downloads the local ONNX model ~100MB) …',
-    );
-    const eb = await runEmbedBackfill(
-      opened.db,
-      opened.project,
-      root,
-      opened.ctx.embeddingService,
-      opened.ctx.vectorStore,
-      {
-        onProgress: (done, total) => process.stderr.write(`\r  embedded ${done}/${total}            `),
-      },
-    );
-    process.stderr.write('\n');
-    log(`embedded ${eb.embedded}/${eb.candidates} candidates (${eb.batches} batches)`);
-  }
+  const result = await opened.ctx.runtime.index(opened.project.id, root, opened.embeddingsOn, (done,total)=>log('embedded '+done+'/'+total));
+  log('indexed '+result.files+' files; '+(result.semantic?.embedded??0)+' new embeddings');
 
   if (opts.watch) {
     startIncrementalWatch(opened, root);

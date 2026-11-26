@@ -7,13 +7,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { loadConfig, type IndexerConfig } from '@ctx/shared/utils/config.js';
 import { CodeIndexDB } from '@ctx/store/db.js';
-import {
-  createAndSeedProviderStore,
-  createSearchBundle,
-} from '@ctx/indexer/bootstrap/index.js';
-import { createReranker } from '@ctx/indexer/search/reranker.js';
-import { runStructuralIndex } from '@ctx/indexer/indexer/structural.js';
-import { runEmbedBackfill } from '@ctx/indexer/embed-backfill.js';
+import { createAndSeedProviderStore } from '@ctx/indexer/bootstrap/provider-store.js';
+import { CodeRuntime } from '../../bootstrap/code-runtime.js';
 import { FileWatcherService } from '@ctx/services/services/watcher.js';
 import { seedLocalDefaults } from '../../bootstrap/seed.js';
 import type { ToolContext } from '../../mcp/context.js';
@@ -77,12 +72,8 @@ export function openProject(root: string, opts: { noEmbeddings?: boolean }): Ope
   const providerStore = createAndSeedProviderStore(config.dbPath);
   const embeddingsOn = !opts.noEmbeddings;
   if (embeddingsOn) seedLocalDefaults(db);
-  const { embeddingService, vectorStore, hybridSearch } = createSearchBundle(
-    db,
-    providerStore,
-    createReranker(providerStore),
-  );
-  const ctx: ToolContext = { config, db, providerStore, embeddingService, vectorStore, hybridSearch };
+  const runtime = new CodeRuntime(db, providerStore);
+  const ctx: ToolContext = {config,db,providerStore,runtime,projectId:project.id,embeddingsOn,hybridSearch:runtime.search};
   return { db, project: { id: project.id, name: project.name }, ctx, embeddingsOn };
 }
 
@@ -101,10 +92,7 @@ export function startIncrementalWatch(opened: OpenedProject, root: string): File
     {
       onFileChanged: async () => {
         try {
-          await runStructuralIndex(db, project.id, {});
-          if (embeddingsOn) {
-            await runEmbedBackfill(db, project, root, ctx.embeddingService, ctx.vectorStore);
-          }
+          await ctx.runtime.index(project.id,root,embeddingsOn);
         } catch (e) {
           log(`reindex error: ${e instanceof Error ? e.message : String(e)}`);
         }

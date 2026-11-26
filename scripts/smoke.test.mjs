@@ -66,7 +66,7 @@ test('index + serve + core tools', async (t) => {
 
   await withServer(env, async (client) => {
     const names = (await client.listTools()).tools.map((x) => x.name);
-    assert.equal(names.length, 13, `expected 13 core tools, got ${names.length}: ${names.join(',')}`);
+    assert.equal(names.length, 16, `expected 16 core tools, got ${names.length}: ${names.join(',')}`);
     for (const tool of ['pack_context', 'search', 'get_file_skeleton', 'read_file', 'reindex', 'agent_explore', 'agent_explore_result']) {
       assert.ok(names.includes(tool), `missing core tool ${tool}`);
     }

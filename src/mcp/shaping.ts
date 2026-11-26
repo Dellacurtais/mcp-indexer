@@ -64,6 +64,7 @@ export const DEFAULT_ALLOWLIST: readonly string[] = [
   'get_dependencies',
   'get_dependents',
   'pack_context',
+  'rag_search_docs', 'rag_read_doc', 'rag_doc_outline',
   'agent_explore',
   'agent_explore_result',
   'reindex',
@@ -76,6 +77,7 @@ export const DEFAULT_ALLOWLIST: readonly string[] = [
  */
 export const CORE_ALLOWLIST: readonly string[] = [
   'pack_context',
+  'rag_search_docs', 'rag_read_doc', 'rag_doc_outline',
   'get_project_pulse',
   'get_architecture',
   'search',

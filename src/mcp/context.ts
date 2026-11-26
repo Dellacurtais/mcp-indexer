@@ -1,9 +1,7 @@
+import type { CodeRuntime } from '../bootstrap/code-runtime.js';
 import type { CodeIndexDB } from '@ctx/store/db.js';
 import type { IndexerConfig } from '@ctx/shared/utils/config.js';
 import type { ProviderStore } from '@ctx/store/provider-store.js';
-import type { HybridSearch } from '@ctx/indexer/search/hybrid.js';
-import type { EmbeddingService } from '@ctx/indexer/search/embeddings.js';
-import type { VectorStore } from '@ctx/store/vectors.js';
 
 /**
  * Retrieval-only tool context. The upstream IDE context also carried snapshot /
@@ -17,7 +15,8 @@ export interface ToolContext {
   config: IndexerConfig;
   db: CodeIndexDB;
   providerStore: ProviderStore;
-  embeddingService: EmbeddingService;
-  vectorStore: VectorStore;
-  hybridSearch: HybridSearch;
+  runtime: CodeRuntime;
+  hybridSearch: CodeRuntime['search'];
+  projectId: number;
+  embeddingsOn: boolean;
 }

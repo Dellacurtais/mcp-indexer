@@ -673,15 +673,12 @@ const semantic_neighbors = defineTool({
     },
     required: ['symbol_id'],
   },
-  handler: async (args, { db, embeddingService, vectorStore }) => {
+  handler: async (args, { db, hybridSearch }) => {
     // Resolve the owning project DB for the surrogate id (central when absent).
     const seedProject = args.project_name ? db.getProjectByName(args.project_name as string) : undefined;
     const sym = db.getSymbolById(args.symbol_id as number, seedProject?.id);
     if (!sym) throw new Error(`Symbol with id ${args.symbol_id} not found. Use search or get_file_skeleton to find valid symbol IDs. Do not retry with the same symbol_id.`);
 
-    if (!vectorStore || (embeddingService as { constructor: { name: string } }).constructor.name === 'NullEmbeddingService') {
-      return `[unavailable] Vector search is not configured for this project. Use grep_code or find_references instead for ${sym.kind} \`${sym.name}\`.`;
-    }
 
     const project = db.getProject(sym.project_id);
     if (!project) return 'Project not found for this symbol.';
@@ -689,34 +686,9 @@ const semantic_neighbors = defineTool({
     // Build the query text using the same template the indexer uses for
     // body embeddings — maximizes vector-space proximity to the seed.
     const queryText = `${sym.kind} ${sym.name}\n${sym.signature ?? ''}\n${sym.comment ?? ''}`;
-    const { vector } = await embeddingService.embedQuery(queryText);
-    if (vector.length === 0) return 'Failed to embed seed symbol.';
-
-    const limit = (args.limit as number) ?? 10;
-    // Over-fetch by 2 so we can drop the seed itself and still return `limit`.
-    const matches = await vectorStore.search(vector, {
-      topK: limit + 2,
-      filter: { project_name: project.name, type: 'symbol_body' },
-    });
-
-    // If symbol_body coverage is thin, fall back to signature-level matches.
-    let usable = matches;
-    if (usable.length === 0) {
-      usable = await vectorStore.search(vector, {
-        topK: limit + 2,
-        filter: { project_name: project.name, type: 'symbol' },
-      });
-    }
-
-    const neighbors: string[] = [];
-    for (const m of usable) {
-      const refId = m.metadata.ref_id ? parseInt(m.metadata.ref_id, 10) : 0;
-      if (!refId || refId === sym.id) continue;
-      const n = db.getSymbolById(refId, sym.project_id);
-      if (!n) continue;
-      neighbors.push(`${m.score.toFixed(3)} ${n.file_path}:${n.line ?? '?'} ${n.kind} ${n.name}`);
-      if (neighbors.length >= limit) break;
-    }
+    const limit = Number(args.limit ?? 10);
+    const hits = await hybridSearch.search(project.id,project.name,queryText,{mode:'vector',type:'symbols',limit:Math.min(100,limit+1)});
+    const neighbors=hits.filter(r=>r.id!==sym.id).slice(0,limit).map(r=>{const n=db.getSymbolById(r.id,project.id)!;return n.file_path+':'+n.line+' '+n.kind+' '+n.name;});
 
     if (neighbors.length === 0) {
       return `No semantic neighbors found for ${sym.kind} ${sym.name}. Vector coverage may be incomplete — try reindexing.`;

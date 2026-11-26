@@ -1,0 +1,17 @@
+import type { DBFile, DBSymbol, HybridSearchResult, SearchMode, SearchType } from '../../shared/types.js';
+import type { IndexItem, Neighbor, VectorKind } from '../../domain/retrieval/types.js';
+export interface CodeOptions {mode?:SearchMode;type?:SearchType;limit?:number;languages?:string[];excludeLanguages?:string[];}
+export interface CodeCorpus {
+  lexical(id:number,query:string,type:SearchType,limit:number,options:CodeOptions):HybridSearchResult[];
+  hydrate(id:number,entity:string):DBFile|DBSymbol|undefined;
+  graph(id:number,primary:HybridSearchResult[],type:SearchType):HybridSearchResult[];
+  items(id:number,root:string):Promise<IndexItem[]>;
+  legacy(id:number,name:string,text:string,kinds:VectorKind[],limit:number):Promise<Neighbor[]>;
+}
+export interface SearchDiagnostics {
+  vectorAvailable:boolean;embeddingAvailable:boolean;vectorError?:string;generation?:number;
+  queryVariants?:string[];vectorRawMatches?:number;vectorRehydrated?:number;ftsCount?:number;
+  plannerMode?:'fts'|'hybrid'|'vector';plannerReason?:string;graphExpansionCount?:number;
+  contentCount?:number;recentFilesCount?:number;rerankError?:string;expansionError?:string;
+}
+export interface QueryExpander { expand(query:string):Promise<string|undefined>; }
