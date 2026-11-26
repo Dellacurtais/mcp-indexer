@@ -1,4 +1,8 @@
-import type { ChatMessage, ToolCall, ToolSpec } from '../../interfaces/chat-provider.js';
+import type {
+  ChatMessage,
+  ToolCall,
+  ToolSpec,
+} from '../../../../../application/ports/interfaces/chat-provider.js';
 import type {
   BedrockBlock,
   BedrockMsg,

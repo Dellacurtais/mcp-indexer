@@ -19,6 +19,6 @@ export interface ProjectDirectories {
 
 export interface ProjectActions {
   list(): ProjectSummary[];
-  status(id: number): ProjectStatus | undefined;
+  status(id: number | string): ProjectStatus | undefined;
   register(path?: string): ProjectRegistration;
 }

@@ -42,7 +42,7 @@ const extractorLease = createIdleResource<TreeSitterExtractor>({
   },
 });
 
-/** Wired into process shutdown via `disposeIndexerProcessResources()`. */
+/** Waits for active parses before releasing the extractor at index workspace shutdown. */
 export async function disposeSharedExtractor(): Promise<void> {
   return extractorLease.dispose();
 }

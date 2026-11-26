@@ -1,21 +1,18 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import type { CopilotDeviceFlow } from '../../../../application/ports/interfaces/copilot.js';
-import { createCopilotServices } from '../../../../bootstrap/provider-services.js';
-import { log } from '../../../../bootstrap/workspace.js';
+import { log } from '../../utils/stderr.js';
 import { MILLISECONDS_PER_SECOND } from '../../../../domain/providers/constants/copilot.js';
 
-export async function runLogin(provider: string): Promise<void> {
+export async function runLogin(login: CopilotDeviceFlow, provider: string): Promise<void> {
   if (provider.toLowerCase() !== 'copilot') {
     log('unknown provider "' + provider + '" — only "copilot" is supported.');
     process.exitCode = 1;
     return;
   }
-  await runLoginCopilot();
+  await runLoginCopilot(login);
 }
 
-export async function runLoginCopilot(
-  login: CopilotDeviceFlow = createCopilotServices().login,
-): Promise<void> {
+export async function runLoginCopilot(login: CopilotDeviceFlow): Promise<void> {
   const started = await login.start();
   if ('error' in started) {
     log('login failed: ' + started.error);

@@ -1,6 +1,9 @@
 import type { ModelPort } from '../../application/ports/interfaces/semantic-index.js';
-import type { ToolContext } from '../../adapters/inbound/mcp/interfaces/context.js';
-import { CodeIndexDB } from '../../adapters/outbound/sqlite/db.js';
+import type { ProjectRefreshes } from '../../application/indexing/project-refreshes.js';
+import type { ProjectIdentity } from '../../domain/projects/interfaces/catalog.js';
+import type { ProviderStore } from '../../adapters/outbound/sqlite/provider-store.js';
+import type { CodeRuntime } from '../code-runtime.js';
+import type { CodeIndexDB } from '../../adapters/outbound/sqlite/db.js';
 
 export interface ProjectOpenOptions {
   noEmbeddings?: boolean;
@@ -9,7 +12,10 @@ export interface ProjectOpenOptions {
 
 export interface OpenedProject {
   db: CodeIndexDB;
-  project: { id: number; name: string };
-  ctx: ToolContext;
+  project: ProjectIdentity;
+  providerStore: ProviderStore;
+  runtime: CodeRuntime;
+  refreshes: ProjectRefreshes;
+  close(): Promise<void>;
   embeddingsOn: boolean;
 }

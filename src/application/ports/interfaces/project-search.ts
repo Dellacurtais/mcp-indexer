@@ -1,14 +1,11 @@
-import type { HybridSearchResult, SearchMode, SearchType } from '../../../domain/code/interfaces/index.js';
+import type { HybridSearchResult } from '../../../domain/code/interfaces/index.js';
 import type { SearchResponse } from '../../../domain/code/interfaces/search-result.js';
-import type { CodeOptions } from './code-corpus.js';
+import type { CodeQueryOptions } from './code-corpus.js';
 
-export interface ProjectSearchInput {
+export interface ProjectSearchInput extends CodeQueryOptions {
   projectId?: number;
   rootPath?: string;
   query?: string;
-  type?: SearchType;
-  mode?: SearchMode;
-  limit?: number;
 }
 
 export interface ProjectSearchActions {
@@ -16,13 +13,18 @@ export interface ProjectSearchActions {
 }
 
 export interface CodeSearchEngine {
-  search(projectId: number, name: string, query: string, options: CodeOptions): Promise<HybridSearchResult[]>;
+  search(
+    projectId: number,
+    name: string,
+    query: string,
+    options: CodeQueryOptions,
+  ): Promise<HybridSearchResult[]>;
 }
 
 export interface ProjectSearchSession {
   name: string;
   fileCount: number;
-  search(query: string, options: CodeOptions): Promise<HybridSearchResult[]>;
+  search(query: string, options: CodeQueryOptions): Promise<HybridSearchResult[]>;
 }
 
 export type WithProjectSearch = <T>(

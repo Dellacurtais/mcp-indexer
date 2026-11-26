@@ -4,7 +4,7 @@ import type {
   ChatProvider,
   ChatResult,
   FinishReason,
-} from '../interfaces/chat-provider.js';
+} from '../../../../application/ports/interfaces/chat-provider.js';
 import type { AwsCredentials } from '../../../../domain/providers/interfaces/bedrock.js';
 import type { BedrockRuntimePool } from './runtime-pool.js';
 import type { BedrockChatOptions } from './interfaces/chat-provider.js';

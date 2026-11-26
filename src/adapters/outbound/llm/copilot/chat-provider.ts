@@ -6,7 +6,7 @@ import type {
   ChatResult,
   ChatUsage,
   ToolCall,
-} from '../interfaces/chat-provider.js';
+} from '../../../../application/ports/interfaces/chat-provider.js';
 import { responsesOnly } from './constants/chat-provider.js';
 import type { OpenAIResponse, ResponsesResponse } from './interfaces/chat-provider.js';
 import { copilotHeaders } from './utils/headers.js';

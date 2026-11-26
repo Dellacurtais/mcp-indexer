@@ -8,10 +8,12 @@ export async function withProjectSearch<T>(
   work: (session: ProjectSearchSession) => Promise<T>,
   models?: ModelPort,
 ): Promise<T> {
-  const { db, ctx, project } = openProject(root, { models });
+  const workspace = openProject(root, { models });
   try {
-    return await work(new SqliteProjectSearchSession(db, project, ctx.hybridSearch));
+    return await work(
+      new SqliteProjectSearchSession(workspace.db, workspace.project, workspace.runtime.search),
+    );
   } finally {
-    db.close();
+    await workspace.close();
   }
 }

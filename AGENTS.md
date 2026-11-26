@@ -22,6 +22,13 @@ Estas regras valem em todo o repositório, inclusive durante a reescrita de arqu
 - Em `adapters/outbound/sources/`, a referência `robotsParser`, o identificador do coletor e os limites de coleta ficam em `constants/web-source.ts`. O contrato de leitura das regras fica em `interfaces/robots-policy.ts` e as operações de HTTP em `utils/web-source.ts`.
 - Leve para `constants/` também os limites fixos declarados dentro de métodos. Use variáveis locais para valores calculados em cada chamada. Mantenha sessões, conexões e registros de handlers junto ao componente que gerencia seu ciclo de vida.
 
+## CLI e MCP
+
+- Os handlers em `adapters/inbound/cli/` e `adapters/inbound/mcp/` recebem argumentos, chamam portas e apresentam resultados. Coloque contratos de aplicação em `application/ports/interfaces/` e esquemas de ferramentas em `constants/` da área.
+- Componha o CLI em `bootstrap/cli/` e as sessões MCP em `bootstrap/mcp/`. A entrada pública `src/cli/index.ts` conecta o programa aos serviços. Injete no contexto MCP apenas operações de aplicação. SQLite, arquivos, subprocessos e provedores ficam nos adaptadores de saída.
+- Reutilize `SearchCode`, `IndexCode`, `ProjectIndexRuns`, `ManageCollections` e `QueryCollection`. Filtros de linguagem, escolha de candidatos, limites, concorrência e escopo pertencem à aplicação. A indexação do CLI aguarda a conclusão e a tool `reindex` responde em segundo plano.
+- Execute `pnpm check:architecture` e os testes de CLI e MCP por stdio ao modificar essas fronteiras. A verificação alcança imports estáticos, dinâmicos e de tipos nos handlers e nos seus módulos auxiliares.
+
 ## Painel local
 
 - Escreva o código executável de `src/` em TypeScript. O navegador inicia em `src/adapters/inbound/dashboard/browser/main.ts`. Organize cada aba em sua pasta de funcionalidade e mantenha a navegação em `browser/navigation/`.

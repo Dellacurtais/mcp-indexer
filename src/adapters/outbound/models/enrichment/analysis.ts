@@ -1,7 +1,7 @@
 import { humanizeBedrockError } from '../../llm/bedrock/utils/bedrock-error.js';
 import { priceFor } from '../../llm/bedrock/utils/model-pricing.js';
 import { resolveModelId } from '../../../../domain/providers/utils/bedrock-model.js';
-import type { ChatProvider } from '../../llm/interfaces/chat-provider.js';
+import type { ChatProvider } from '../../../../application/ports/interfaces/chat-provider.js';
 import { ANALYZE_SYSTEM, SYNTH_SYSTEM } from './constants/analysis.js';
 import type {
   AnalysisItem,

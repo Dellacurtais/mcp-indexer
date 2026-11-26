@@ -4,7 +4,7 @@ import { INJECTED } from './constants/tool-schema.js';
  * ToolSpec. Strips server-injected props (project_name) so the explorer model
  * never guesses a wrong project — the loop injects the real project_name itself.
  */
-import type { ToolSpec } from '../../../outbound/llm/interfaces/chat-provider.js';
+import type { ToolSpec } from '../../../../application/ports/interfaces/chat-provider.js';
 import type { McpTool } from '../tool.js';
 
 export function toToolSpec(t: McpTool): ToolSpec {

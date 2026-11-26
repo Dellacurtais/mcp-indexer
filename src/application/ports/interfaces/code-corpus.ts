@@ -13,6 +13,10 @@ export interface CodeOptions {
   languages?: string[];
   excludeLanguages?: string[];
 }
+export interface CodeQueryOptions extends Omit<CodeOptions, 'languages' | 'excludeLanguages'> {
+  languages?: string | string[];
+  excludeLanguages?: string | string[];
+}
 export interface CodeCorpus {
   lexical(
     id: number,
@@ -35,6 +39,7 @@ export interface SearchDiagnostics {
   vectorRawMatches?: number;
   vectorRehydrated?: number;
   ftsCount?: number;
+  rankedCandidates?: number;
   plannerMode?: 'fts' | 'hybrid' | 'vector';
   plannerReason?: string;
   graphExpansionCount?: number;

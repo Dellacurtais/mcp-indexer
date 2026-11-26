@@ -1,4 +1,8 @@
-import type { ChatMessage, FinishReason, ToolSpec } from '../../interfaces/chat-provider.js';
+import type {
+  ChatMessage,
+  FinishReason,
+  ToolSpec,
+} from '../../../../../application/ports/interfaces/chat-provider.js';
 
 export function safeJsonParse(s: string | undefined): Record<string, unknown> {
   if (!s) return {};

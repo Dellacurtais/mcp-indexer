@@ -1,9 +1,9 @@
 import { Command } from 'commander';
-import { createCollectionServices, projectFor, withRag } from '../../../bootstrap/documentation.js';
+import type { CliServices } from './interfaces/services.js';
 import { report, profileOptions } from './utils/documentation-command.js';
 
-export function registerDocs(program: Command) {
-  const collections = createCollectionServices();
+export function registerDocs(program: Command, services: CliServices) {
+  const collections = services.collections;
   const docs = program.command('docs').description('Manage and search documentation collections');
   docs.command('list').action(() => report(() => collections.list()));
   docs
@@ -42,6 +42,6 @@ export function registerDocs(program: Command) {
     report(() => collections.configure(name, profile, options)),
   );
   profileOptions(program.command('profile <project> <profile>')).action((root, profile, options) =>
-    report(() => withRag((rag, db) => rag.configure(`code:${projectFor(db, root).id}`, profile, options))),
+    report(() => services.configureProject(root, profile, options)),
   );
 }

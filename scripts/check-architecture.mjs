@@ -2,6 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import ts from 'typescript';
 
+function onlyTypeSpecifiers(node) {
+  const clause = ts.isExportDeclaration(node) ? node.exportClause : node.importClause;
+  if (node.isTypeOnly || clause?.isTypeOnly) return true;
+  if (!clause || clause.name) return false;
+  const named = ts.isExportDeclaration(node) ? clause : clause.namedBindings;
+  return Boolean(named?.elements?.length && named.elements.every((specifier) => specifier.isTypeOnly));
+}
+
 function isConstantValue(value) {
   if (!value) return false;
   if (ts.isAsExpression(value) || ts.isSatisfiesExpression(value) || ts.isParenthesizedExpression(value))
@@ -92,11 +100,20 @@ for (const entry of paths) {
       }
     }
   }
+  const boundary = file.startsWith('src/adapters/inbound/dashboard/routes/')
+    ? 'dashboard'
+    : file.startsWith('src/adapters/inbound/cli/')
+      ? 'CLI'
+      : file.startsWith('src/adapters/inbound/mcp/')
+        ? 'MCP'
+        : file.startsWith('src/adapters/inbound/utils/')
+          ? 'CLI/MCP'
+          : undefined;
+
   function checkDependency(spec, typeOnly) {
-    const dashboardRoute = file.startsWith('src/adapters/inbound/dashboard/routes/');
     if (
-      (dashboardRoute || file.startsWith('src/application/') || file.startsWith('src/domain/')) &&
-      /^(?:@aws-sdk\/|better-sqlite3\b|dotenv\b|proper-lockfile\b|node:(?:fs|sqlite|child_process)\b)/.test(
+      (boundary || file.startsWith('src/application/') || file.startsWith('src/domain/')) &&
+      /^(?:@aws-sdk\/|@huggingface\/|onnxruntime-node\b|web-tree-sitter\b|tree-sitter-wasms\b|better-sqlite3\b|sqlite-vec\b|node-pty\b|chokidar\b|glob(?:\/|$)|dotenv\b|proper-lockfile\b|(?:node:)?(?:fs|sqlite|child_process|module)(?:\/|$))/.test(
         spec,
       )
     )
@@ -104,13 +121,15 @@ for (const entry of paths) {
     if (!spec.startsWith('.')) return;
     const dest = relative(process.cwd(), resolve(dirname(file), spec)).replaceAll('\\', '/');
     if (
-      dashboardRoute &&
+      boundary &&
       (dest.startsWith('src/adapters/outbound/') ||
         dest.startsWith('src/bootstrap/') ||
+        dest.startsWith('src/cli/') ||
+        (boundary && boundary !== 'dashboard' && dest.startsWith('src/adapters/inbound/dashboard/')) ||
         (dest.startsWith('src/application/') &&
           !(dest.startsWith('src/application/ports/interfaces/') && typeOnly)))
     )
-      failures.push(file + ' bypasses a dashboard application port: ' + dest);
+      failures.push(file + ' bypasses a ' + boundary + ' application port: ' + dest);
     if (file.startsWith('src/domain/') && !dest.startsWith('src/domain/'))
       failures.push(file + ' imports ' + dest);
     if (file.startsWith('src/application/') && !/^src\/(application|domain)\//.test(dest))
@@ -118,17 +137,22 @@ for (const entry of paths) {
   }
   function checkImports(node) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
-      checkDependency(
-        node.moduleSpecifier.text,
-        ts.isExportDeclaration(node) ? node.isTypeOnly : node.importClause?.isTypeOnly,
-      );
+      checkDependency(node.moduleSpecifier.text, onlyTypeSpecifiers(node));
     } else if (
       ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments.length &&
-      ts.isStringLiteralLike(node.arguments[0])
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
+      node.arguments.length
     ) {
-      checkDependency(node.arguments[0].text, false);
+      if (ts.isStringLiteralLike(node.arguments[0])) checkDependency(node.arguments[0].text, false);
+      else if (boundary)
+        failures.push(file + ' uses a computed module specifier inside a ' + boundary + ' adapter');
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteralLike(node.argument.literal)
+    ) {
+      checkDependency(node.argument.literal.text, true);
     }
     ts.forEachChild(node, checkImports);
   }

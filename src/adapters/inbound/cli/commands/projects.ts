@@ -1,11 +1,9 @@
-import { createProjectServices } from '../../../../bootstrap/project-services.js';
-import { resolveRoot } from '../../../../bootstrap/workspace.js';
+import type { ProjectActions } from '../../../../application/ports/interfaces/projects.js';
 import { writeLine, coveragePercent } from './utils/query-output.js';
 
 /** `status [root]` — index coverage for a project (defaults to the current dir). */
-export function runStatus(rootArg: string | undefined): void {
-  const root = resolveRoot(rootArg ?? process.cwd());
-  const status = createProjectServices().projects.status(root);
+export function runStatus(projects: ProjectActions, root: string): void {
+  const status = projects.status(root);
   if (!status) {
     writeLine(`not indexed: ${root}\n  run:  code-context index "${root}"`);
     return;
@@ -36,8 +34,8 @@ export function runStatus(rootArg: string | undefined): void {
 }
 
 /** `projects` — list every indexed project. */
-export function runProjects(): void {
-  const projects = createProjectServices().projects.list();
+export function runProjects(catalog: ProjectActions): void {
+  const projects = catalog.list();
   if (projects.length === 0) {
     writeLine('No indexed projects.');
     return;

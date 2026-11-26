@@ -20,7 +20,8 @@ const original = new Database(join(base, 'index', 'index.db'), { readonly: true 
 await original.backup(process.env.MCP_INDEX_DB);
 original.close();
 const gold = JSON.parse(readFileSync(new URL('../evals/rag/code.json', import.meta.url), 'utf8'));
-const { ctx, project, db } = openProject(join(base, 'corpus'), {});
+const opened = openProject(join(base, 'corpus'), {});
+const { providerStore, project, db } = opened;
 const scope = 'code:' + project.id;
 let generator, server;
 const results = [];
@@ -71,7 +72,7 @@ try {
       delete process.env.RAG_HYDE_ENDPOINT;
       delete process.env.RAG_HYDE_MODEL;
     }
-    const runtime = new CodeRuntime(db, ctx.providerStore);
+    const runtime = new CodeRuntime(db, providerStore);
     runtime.rag.semantic.store.configure(
       scope,
       variant === 'reranker' ? { ...e5Profile, reranker: 'Xenova/bge-reranker-base' } : e5Profile,
@@ -119,5 +120,5 @@ try {
   }
   await generator?.dispose();
   await disposeModels();
-  db.close();
+  await opened.close();
 }

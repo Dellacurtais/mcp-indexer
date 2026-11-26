@@ -1,19 +1,7 @@
-// ─── Tunables ──────────────────────────────────────────────────────
-export const DEFAULT_EXEC_YIELD_MS = 10_000;
-
-export const DEFAULT_WRITE_YIELD_MS = 250;
-
-export const MAX_YIELD_MS = 60_000;
-
-export const DEFAULT_MAX_OUTPUT_CHARS = 20_000;
-
-export const HARD_MAX_OUTPUT_CHARS = 200_000;
-
-export const SESSION_TTL_MS = 10 * 60 * 1000;
-
-export const MAX_OPEN_SESSIONS = 16;
-
-// ─── Tools ─────────────────────────────────────────────────────────
+import {
+  DEFAULT_EXEC_YIELD_MS,
+  DEFAULT_MAX_OUTPUT_CHARS,
+} from '../../../../../domain/terminal/constants/sessions.js';
 export const EXEC_DESC =
   'Run a shell command in the project root as a PERSISTENT session and return what it emits within ' +
   '`yield_time_ms`. If still running, you get a `session_id` to drive with `write_stdin` (REPLs, ' +

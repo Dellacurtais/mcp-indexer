@@ -1,11 +1,11 @@
-import type { QueryCollection } from '../../../application/documentation/query-collection.js';
+import type { DocumentReader } from '../../../application/ports/interfaces/document-reader.js';
 import type { DocScope } from '../../../domain/documentation/interfaces/model.js';
 import type { SearchMode } from '../../../domain/retrieval/profiles.js';
 import { docDefinitions } from './constants/document-tools.js';
 import type { McpTool } from './tool.js';
 export { docDefinitions } from './constants/document-tools.js';
 export async function callDocumentTool(
-  query: QueryCollection,
+  query: DocumentReader,
   scope: DocScope,
   name: string,
   args: Record<string, unknown>,
@@ -38,7 +38,5 @@ export const docTools: McpTool[] = docDefinitions.map((def) => ({
   ...def,
   uncapped: true,
   handler: async (args, ctx) =>
-    JSON.stringify(
-      await callDocumentTool(ctx.runtime.rag.query, { projectId: ctx.projectId }, def.name, args),
-    ),
+    JSON.stringify(await callDocumentTool(ctx.documents, { projectId: ctx.projectId }, def.name, args)),
 }));

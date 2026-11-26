@@ -10,9 +10,9 @@ import type {
   CollectionStatus,
   PassagePage,
 } from '../../../domain/documentation/interfaces/collection-status.js';
-import type { Scope, SearchMode, SemanticProfile } from '../../../domain/retrieval/profiles.js';
+import type { SearchMode, SemanticProfile } from '../../../domain/retrieval/profiles.js';
 import type { DocumentRepository } from './documentation.js';
-import type { ProjectActions } from './projects.js';
+import type { ProjectProfileWorkspace } from './project-profile.js';
 import type { GenerationPort } from './semantic-index.js';
 
 export interface CollectionSearchOptions {
@@ -30,17 +30,14 @@ export interface CollectionActions {
   read(name: string, id: string, offset?: number): Promise<PassagePage>;
 }
 
-export interface CollectionWorkspace {
+export interface CollectionWorkspace extends ProjectProfileWorkspace {
   documents: Pick<DocumentRepository, 'collections' | 'sources'> & {
     require(name: string): Collection;
     count(collectionId: number): number;
     link(collectionId: number, projectId: number, enabled: boolean): void;
   };
   generations: Pick<GenerationPort, 'active' | 'profile'>;
-  projects: Pick<ProjectActions, 'register'>;
-  transaction<T>(work: () => T): T;
   add(name: string, source: string, depth?: number, pages?: number): Source;
-  configure(scope: Scope, profile: string, options: Record<string, unknown>): SemanticProfile;
   ingest: { execute(collection: Collection, embeddings?: boolean): Promise<CollectionIndexResult> };
   query: {
     search(scope: DocScope, query: string, options: CollectionSearchOptions): Promise<DocSearchResult>;

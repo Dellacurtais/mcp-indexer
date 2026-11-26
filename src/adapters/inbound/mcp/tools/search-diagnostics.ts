@@ -1,5 +1,5 @@
 import type { SearchDiagnostics } from '../../../../application/ports/interfaces/code-corpus.js';
-import type { CoverageCounts } from './interfaces/search-diagnostics.js';
+import type { SearchCoverage } from '../../../../application/ports/interfaces/code-discovery.js';
 
 /**
  * Why the vector stream contributed nothing, as a stable reason code the
@@ -27,7 +27,7 @@ function describeMode(requestedMode: string, diag: SearchDiagnostics): string {
 export function renderZeroResultDiagnostics(
   requestedMode: string,
   diag: SearchDiagnostics,
-  getCoverage: () => CoverageCounts,
+  cov?: SearchCoverage,
 ): string {
   const issue = vectorIssue(diag);
   const parts = [
@@ -43,7 +43,6 @@ export function renderZeroResultDiagnostics(
     );
   }
 
-  const cov = safeCoverage(getCoverage);
   if (cov && cov.files_total === 0) {
     // No structural index at all — symbols/FTS/content are all empty.
     lines.push(
@@ -80,12 +79,3 @@ export function renderDegradedTrailer(diag: SearchDiagnostics): string | null {
   if (!issue) return null;
   return `[note: vector search failed (${issue}) — results above are FTS-only; semantic misses are not evidence of absence]`;
 }
-
-function safeCoverage(getCoverage: () => CoverageCounts): CoverageCounts | null {
-  try {
-    return getCoverage();
-  } catch {
-    return null; // diagnostics must never break the search result itself
-  }
-}
-export type { CoverageCounts } from './interfaces/search-diagnostics.js';

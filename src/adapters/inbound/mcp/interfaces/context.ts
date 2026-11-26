@@ -1,22 +1,37 @@
-import type { CodeRuntime } from '../../../../bootstrap/code-runtime.js';
-import type { IndexerConfig } from '../../../outbound/config/config.js';
-import type { CodeIndexDB } from '../../../outbound/sqlite/db.js';
-import type { ProviderStore } from '../../../outbound/sqlite/provider-store.js';
-
-/**
- * Retrieval-only tool context. The upstream IDE context also carried snapshot /
- * diff / export / webhook / cost / model-discovery services; those backed tools
- * that code-context does not expose and are dropped here.
- *
- * The daemon builds this directly from its already-open DB + search bundle (see
- * cli/commands/context.ts) so it shares one handle with the watcher.
- */
+import type { Project } from '../../../../domain/code/interfaces/index.js';
+import type { DescribeProjectActions } from '../../../../application/ports/interfaces/describe-project.js';
+import type { FileDependenciesActions } from '../../../../application/ports/interfaces/file-dependencies.js';
+import type { ListCodeDirectoryActions } from '../../../../application/ports/interfaces/list-code-directory.js';
+import type { ReadCodeFileActions } from '../../../../application/ports/interfaces/read-code-file.js';
+import type { InspectFileStructureActions } from '../../../../application/ports/interfaces/inspect-file-structure.js';
+import type { NavigateSymbolsActions } from '../../../../application/ports/interfaces/navigate-symbols.js';
+import type { ReadSymbolsActions } from '../../../../application/ports/interfaces/read-symbols.js';
+import type { FindReferencesActions } from '../../../../application/ports/interfaces/find-references.js';
+import type { PrepareSymbolEditActions } from '../../../../application/ports/interfaces/prepare-symbol-edit.js';
+import type { CodeDiscoveryActions } from '../../../../application/ports/interfaces/code-discovery.js';
+import type { ContextActions } from '../../../../application/ports/interfaces/code-discovery.js';
+import type { TextSearchActions } from '../../../../application/ports/interfaces/text-search.js';
+import type { ReindexActions } from '../../../../application/ports/interfaces/reindex.js';
+import type { DocumentReader } from '../../../../application/ports/interfaces/document-reader.js';
+import type { ExplorationActions } from '../../../../application/ports/interfaces/exploration.js';
+import type { TerminalActions } from '../../../../application/ports/interfaces/terminal.js';
 export interface ToolContext {
-  config: IndexerConfig;
-  db: CodeIndexDB;
-  providerStore: ProviderStore;
-  runtime: CodeRuntime;
-  hybridSearch: CodeRuntime['search'];
-  projectId: number;
-  embeddingsOn: boolean;
+  readonly projectId: number;
+  project(name?: string): Project;
+  projects: DescribeProjectActions;
+  dependencies: FileDependenciesActions;
+  directory: ListCodeDirectoryActions;
+  files: ReadCodeFileActions;
+  structure: InspectFileStructureActions;
+  symbols: NavigateSymbolsActions;
+  symbolContent: ReadSymbolsActions;
+  references: FindReferencesActions;
+  edits: PrepareSymbolEditActions;
+  search: CodeDiscoveryActions;
+  context: ContextActions;
+  grep: TextSearchActions;
+  reindex: ReindexActions;
+  documents: DocumentReader;
+  exploration: ExplorationActions;
+  terminal: TerminalActions;
 }

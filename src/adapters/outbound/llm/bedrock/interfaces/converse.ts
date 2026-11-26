@@ -1,4 +1,9 @@
-import type { ChatMessage, ChatUsage, ToolCall, ToolSpec } from '../../interfaces/chat-provider.js';
+import type {
+  ChatMessage,
+  ChatUsage,
+  ToolCall,
+  ToolSpec,
+} from '../../../../../application/ports/interfaces/chat-provider.js';
 
 export interface BedrockRuntime {
   client: ConverseClient;

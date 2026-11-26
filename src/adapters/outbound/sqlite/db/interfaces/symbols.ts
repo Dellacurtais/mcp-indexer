@@ -1,8 +1,4 @@
-export interface FindSymbolOptions {
-  filePath?: string;
-  kind?: string;
-}
-
-export interface FindSymbolsOptions extends FindSymbolOptions {
-  limit?: number;
-}
+export type {
+  FindSymbolOptions,
+  FindSymbolsOptions,
+} from '../../../../../domain/code/interfaces/symbol-lookup.js';

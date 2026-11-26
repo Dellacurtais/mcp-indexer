@@ -3,10 +3,11 @@ import { languageIdForPath } from '../../domain/code/utils/language-id.js';
 import type { VectorKind } from '../../domain/retrieval/profiles.js';
 import { planQuery } from '../../domain/retrieval/utils/plan-query.js';
 import { rrfMerge } from '../../domain/retrieval/utils/reciprocal-rank-fusion.js';
-import { bounded } from '../../domain/retrieval/utils/text.js';
+import { searchOptions } from './utils/search-options.js';
+import { MAX_CODE_QUERY_LENGTH } from './constants/search.js';
 import type {
   CodeCorpus,
-  CodeOptions,
+  CodeQueryOptions,
   QueryExpander,
   SearchDiagnostics,
 } from '../ports/interfaces/code-corpus.js';
@@ -19,14 +20,14 @@ export class SearchCode {
     private readonly graphEnabled = false,
     private readonly embeddingsEnabled = true,
   ) {}
-  async search(id: number, name: string, query: string, options?: CodeOptions) {
+  async search(id: number, name: string, query: string, options?: CodeQueryOptions) {
     return (await this.searchWithDiag(id, name, query, options)).results;
   }
-  async searchWithDiag(id: number, name: string, query: string, options: CodeOptions = {}) {
-    if (!query.trim() || query.length > 4096) throw Error('Enter a query of 1 to 4096 characters');
-    const limit = bounded(options.limit, 20, 100),
-      depth = Math.min(limit * 4, 400),
-      type = options.type ?? 'all';
+  async searchWithDiag(id: number, name: string, query: string, input: CodeQueryOptions = {}) {
+    if (!query.trim() || query.length > MAX_CODE_QUERY_LENGTH)
+      throw Error('Enter a query of 1 to 4096 characters');
+    const { options, limit, rankingLimit, depth } = searchOptions(input);
+    const { type } = options;
     const plan = planQuery(query),
       mode = !this.embeddingsEnabled
         ? 'fts'
@@ -97,11 +98,14 @@ export class SearchCode {
       }
     }
     if (this.graphEnabled && mode === 'hybrid') {
-      const neighbors = this.corpus.graph(id, rrfMerge(channels, { limit: depth, k: limit }), type);
+      const neighbors = this.corpus.graph(id, rrfMerge(channels, { limit: depth, k: rankingLimit }), type);
       diagnostics.graphExpansionCount = neighbors.length;
       channels.push({ items: rank(neighbors), weight: 0.4 });
     }
-    let merged = rrfMerge(channels, { limit: depth, k: limit }).map((r) => ({ ...r, score: r.rrfScore }));
+    let merged = rrfMerge(channels, { limit: depth, k: rankingLimit }).map((r) => ({
+      ...r,
+      score: r.rrfScore,
+    }));
     const profile = this.semantic.store.profile(scope);
     if (profile.reranker && mode === 'hybrid' && merged.length > 1) {
       try {
@@ -136,10 +140,12 @@ export class SearchCode {
       }
       merged = [...first, ...rest];
     }
+    diagnostics.rankedCandidates = merged.length;
     const results = merged
       .filter((r) => {
-        const lang =
+        const rawLanguage =
           r.type === 'file' ? (r.data as DBFile).language : languageIdForPath((r.data as DBSymbol).file_path);
+        const lang = rawLanguage.toLowerCase();
         return (
           (!options.languages?.length || options.languages.includes(lang)) &&
           !options.excludeLanguages?.includes(lang)

@@ -1,34 +1,13 @@
-import { spawn } from 'node:child_process';
-import { startDashboardServer } from '../../dashboard/server.js';
+import type { CliServices } from '../interfaces/services.js';
 import type { UiOpts } from './interfaces/ui.js';
-
-/** Open a URL in the OS default browser (best-effort; never throws). */
-function openBrowser(url: string): void {
-  const cmd =
-    process.platform === 'win32'
-      ? { exe: 'cmd', args: ['/c', 'start', '', url] }
-      : process.platform === 'darwin'
-        ? { exe: 'open', args: [url] }
-        : { exe: 'xdg-open', args: [url] };
-  try {
-    spawn(cmd.exe, cmd.args, { detached: true, stdio: 'ignore' }).unref();
-  } catch {
-    /* ignore — user can click the printed URL */
-  }
-}
-
-export async function runUi(opts: UiOpts): Promise<void> {
-  const port = opts.port ?? Number(process.env.MCP_INDEX_PORT ?? '7333');
-  const { url } = await startDashboardServer({ port });
-  if (opts.open !== false) openBrowser(url);
-
-  // Stay alive until SIGINT/SIGTERM.
-  const shutdown = (): void => {
-    process.stderr.write('\n[code-context] dashboard stopped.\n');
-    process.exit(0);
+export async function runUi(ui: CliServices['dashboard'], opts: UiOpts) {
+  const server = await ui(opts);
+  const close = () => {
+    void server.close().finally(() => {
+      process.removeListener('SIGINT', close);
+      process.removeListener('SIGTERM', close);
+    });
   };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
-  await new Promise<never>(() => {});
+  process.once('SIGINT', close);
+  process.once('SIGTERM', close);
 }
-export type { UiOpts } from './interfaces/ui.js';

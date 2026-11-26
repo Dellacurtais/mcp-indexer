@@ -1,39 +1,22 @@
-import { disposeIndexerProcessResources } from '../../../../bootstrap/indexing/dispose.js';
-import { log, openProject, resolveRoot, startIncrementalWatch } from '../../../../bootstrap/workspace.js';
+import type { IndexWorkspaceActions } from '../../../../application/ports/interfaces/index-workspace.js';
 import type { IndexOpts } from './interfaces/index-cmd.js';
+import { indexOutput } from './utils/index-output.js';
 
-export async function runIndex(rootArg: string | undefined, opts: IndexOpts): Promise<void> {
-  const root = resolveRoot(rootArg ?? process.cwd());
-  const opened = openProject(root, opts);
-
-  log(`indexing ${opened.project.name} (${root}) …`);
-  const result = await opened.ctx.runtime.index(opened.project.id, root, opened.embeddingsOn, (done, total) =>
-    log('embedded ' + done + '/' + total),
-  );
-  log('indexed ' + result.files + ' files; ' + (result.semantic?.embedded ?? 0) + ' new embeddings');
-
+export async function runIndex(index: IndexWorkspaceActions, root: string, opts: IndexOpts) {
+  const stop = new AbortController();
+  const onSignal = () => stop.abort();
   if (opts.watch) {
-    startIncrementalWatch(opened, root);
-    log('watching for changes (Ctrl+C to stop) …');
-    const shutdown = async (): Promise<void> => {
-      try {
-        await disposeIndexerProcessResources();
-      } catch {
-        /* ignore */
-      }
-      opened.db.close();
-      process.exit(0);
-    };
-    process.on('SIGINT', shutdown);
-    process.on('SIGTERM', shutdown);
-    await new Promise<never>(() => {});
-  } else {
-    try {
-      await disposeIndexerProcessResources();
-    } catch {
-      /* ignore */
-    }
-    opened.db.close();
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
+  }
+  try {
+    await index.execute(
+      root,
+      { noEmbeddings: opts.noEmbeddings, signal: opts.watch ? stop.signal : undefined },
+      indexOutput(),
+    );
+  } finally {
+    process.removeListener('SIGINT', onSignal);
+    process.removeListener('SIGTERM', onSignal);
   }
 }
-export type { IndexOpts } from './interfaces/index-cmd.js';

@@ -2,7 +2,7 @@ import { BedrockChatProvider } from '../adapters/outbound/llm/bedrock/chat-provi
 import { BedrockRuntimePool } from '../adapters/outbound/llm/bedrock/runtime-pool.js';
 import { CopilotChatProvider } from '../adapters/outbound/llm/copilot/chat-provider.js';
 import { GithubCopilotAuthorization } from '../adapters/outbound/llm/copilot/github-authorization.js';
-import type { ChatProvider } from '../adapters/outbound/llm/interfaces/chat-provider.js';
+import type { ChatProvider } from '../application/ports/interfaces/chat-provider.js';
 import type { CreateChatProviderOpts } from '../adapters/outbound/llm/interfaces/factory.js';
 import { SqliteCopilotAccount } from '../adapters/outbound/sqlite/copilot-account-repository.js';
 import type { ProviderStore } from '../adapters/outbound/sqlite/provider-store.js';
