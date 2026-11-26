@@ -1,4 +1,3 @@
-import { AUTO_FULL_THRESHOLD, AUTO_FULL_BYTE_THRESHOLD, FILE_READ_BUDGET } from './constants/read.js';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -9,6 +8,7 @@ import {
 } from '../../../../outbound/filesystem/code-reader.js';
 import { defineTool } from '../../tool.js';
 import { normalizeFilePath, withProject } from '../utils/project-tool.js';
+import { AUTO_FULL_BYTE_THRESHOLD, AUTO_FULL_THRESHOLD, FILE_READ_BUDGET } from './constants/read.js';
 
 export const read_file = defineTool({
   name: 'read_file',

@@ -1,9 +1,9 @@
-import { HALF_LIFE_MS } from './constants/snapshots.js';
 import type {
   ContextSnapshot,
   SnapshotCategory,
   SnapshotVersion,
 } from '../../../../domain/code/interfaces/index.js';
+import { HALF_LIFE_MS } from './constants/snapshots.js';
 import { buildFtsMatch } from './fts-query.js';
 import type { CreateSnapshotData, MemoryIndexEntry, UpdateSnapshotData } from './interfaces/snapshots.js';
 import type { DB } from './types.js';

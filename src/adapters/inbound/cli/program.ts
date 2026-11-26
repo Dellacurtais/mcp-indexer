@@ -1,9 +1,4 @@
 import { Command } from 'commander';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { packageRoot } from '../../../bootstrap/utils/package-root.js';
 import { serveCollection } from '../mcp/serve-collection.js';
 import { runEnrich } from './commands/enrich.js';
 import { runIndex } from './commands/index-cmd.js';
@@ -14,6 +9,7 @@ import { runServe } from './commands/serve.js';
 import { runUi } from './commands/ui.js';
 import { versionFlags } from './constants/program.js';
 import { registerDocs } from './docs.js';
+import { printVersion } from './utils/build-info.js';
 
 const program = new Command();
 registerDocs(program);
@@ -196,48 +192,8 @@ program
     await runServe(root, { noEmbeddings: opts.embeddings === false, watch: opts.watch !== false });
   });
 
-function printVersion(): void {
-  const selfPath = fileURLToPath(import.meta.url);
-  const pkgRoot = packageRoot(import.meta.url);
-  let version = '0.1.0';
-  try {
-    version =
-      (JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8')) as { version?: string }).version ??
-      version;
-  } catch {
-    /* keep default */
-  }
-  let built = '';
-  try {
-    built = statSync(selfPath).mtime.toISOString().replace('T', ' ').slice(0, 19);
-  } catch {
-    /* ignore */
-  }
-  let git = '';
-  try {
-    const run = (args: string[]): string =>
-      execFileSync('git', ['-C', pkgRoot, ...args], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim();
-    const sha = run(['rev-parse', '--short', 'HEAD']);
-    const branch = run(['rev-parse', '--abbrev-ref', 'HEAD']);
-    let dirty = '';
-    try {
-      dirty = run(['status', '--porcelain']) ? '-dirty' : '';
-    } catch {
-      /* ignore */
-    }
-    git = ` (${branch} ${sha}${dirty})`;
-  } catch {
-    /* not a git checkout (e.g. a published install) */
-  }
-  process.stdout.write(`code-context ${version}${git}\n`);
-  if (built) process.stdout.write(`  built: ${built}\n`);
-  process.stdout.write(`  dist:  ${selfPath}\n`);
-}
 if (process.argv.slice(2).some((a) => versionFlags.has(a))) {
-  printVersion();
+  printVersion(import.meta.url);
   process.exit(0);
 }
 

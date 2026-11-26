@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import type { GrammarInfo } from '../interfaces/languages.js';
-import { resolve } from 'node:path';
 
 export const require = createRequire(import.meta.url);
 

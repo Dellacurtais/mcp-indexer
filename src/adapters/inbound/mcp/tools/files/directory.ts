@@ -1,8 +1,8 @@
-import { IGNORED_DIRECTORIES } from './constants/directory.js';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineTool } from '../../tool.js';
 import { withProject } from '../utils/project-tool.js';
+import { IGNORED_DIRECTORIES } from './constants/directory.js';
 
 export const list_directory = defineTool({
   name: 'list_directory',

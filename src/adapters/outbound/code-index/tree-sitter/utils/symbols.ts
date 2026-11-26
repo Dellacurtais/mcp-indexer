@@ -1,6 +1,6 @@
-import { STRUCTURAL_NODE_TYPES } from '../constants/symbols.js';
 import Parser from 'web-tree-sitter';
 import type { LLMSymbol, SymbolKind } from '../../../../../domain/code/interfaces/index.js';
+import { STRUCTURAL_NODE_TYPES } from '../constants/symbols.js';
 import { buildConstant, isConstantDeclaration } from './constants.js';
 import { getSymbolNodesForLanguage } from './language-nodes.js';
 import {

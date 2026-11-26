@@ -1,9 +1,9 @@
-import { MAX_CALLERS_PER_NODE } from './constants/references.js';
 import { grepInFiles } from '../../../../outbound/filesystem/code-reader.js';
 import { defineTool } from '../../tool.js';
 import { scanDiskForGrep } from '../search.js';
 import { withProject } from '../utils/project-tool.js';
 import { findCallersOnDisk, findSymbolOnDisk } from '../utils/symbol-disk.js';
+import { MAX_CALLERS_PER_NODE } from './constants/references.js';
 
 export const find_references = defineTool({
   name: 'find_references',
