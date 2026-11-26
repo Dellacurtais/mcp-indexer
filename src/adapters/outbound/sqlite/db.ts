@@ -338,7 +338,8 @@ export class CodeIndexDB {
     return vectors.enqueuePendingDeletes(this.db, rows);
   }
   getEmbeddingCoverage(projectId: number): embeddings.EmbeddingCoverage {
-    return publishedCoverage(this.db, projectId, embeddings.coverage(this.idx(projectId), projectId));
+    const catalog = this.idx(projectId);
+    return publishedCoverage(this.db, catalog, projectId, embeddings.coverage(catalog, projectId));
   }
 
   // ─── Stats & Architecture ───────────────────────────────────────

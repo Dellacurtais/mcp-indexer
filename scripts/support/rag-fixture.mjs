@@ -17,7 +17,10 @@ export function fixture(t) {
     docs = join(root, 'manual'),
     data = join(root, 'data');
   for (const folder of [repo, other, docs, data]) mkdirSync(folder);
-  writeFileSync(join(repo, 'cache.ts'), 'export function restoreCache() { return "cached snapshot"; }\n');
+  writeFileSync(
+    join(repo, 'cache.ts'),
+    'export const CACHE_FORMAT = 2;\nexport function restoreCache() { return "cached snapshot"; }\n',
+  );
   writeFileSync(join(other, 'private.ts'), 'export function privateOther() { return "other"; }\n');
   const env = { ...process.env, MCP_DATA_DIR: data, MCP_INDEX_DB: join(data, 'index.db'), MCP_EXEC: '0' };
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
