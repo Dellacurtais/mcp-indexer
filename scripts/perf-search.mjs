@@ -12,8 +12,8 @@
  * over-fetch (limit*5 on a language filter), post-filter, and rendering so the
  * numbers match what the agent actually receives.
  */
-import { openProject } from '../dist/cli/commands/shared.js';
-import { languageIdForPath } from '../dist/shared/utils/language-id.js';
+import { openProject } from '../dist/bootstrap/workspace.js';
+import { languageIdForPath } from '../dist/domain/code/utils/language-id.js';
 
 const REPO = process.env.EVAL_REPO || 'D:/code-context';
 const AS_JSON = process.argv.includes('--json');

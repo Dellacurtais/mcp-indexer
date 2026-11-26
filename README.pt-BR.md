@@ -1,25 +1,40 @@
 # code-context
 
-[English](README.md) · **Português (pt-BR)**
+[English](README.md) · **Português**
 
-Um **servidor de contexto de código** local e offline que indexa um repositório e expõe
-ferramentas densas de recuperação de código para assistentes de IA via **Model Context Protocol
-(MCP)**. Ele deixa o **GitHub Copilot** (VS Code *e* JetBrains/IntelliJ, modo agente) mais
-inteligente e mais barato, dando a ele recuperação de alto sinal e econômica em tokens sobre o seu
-código — assim o agente para de ler arquivos inteiros pra adivinhar e fundamenta o trabalho no
-índice.
+O `code-context` indexa código e coleções de documentação. A CLI, o painel local e o servidor MCP compartilham o mesmo motor de recuperação. Símbolos apontam para arquivo e linha. Passagens apontam para a fonte, a seção e a página ou âncora.
 
-- **Busca híbrida** — FTS5/BM25 (léxico) + sqlite-vec KNN (semântico) combinados via RRF e um
-  reranker cross-encoder local, sobre uma camada estrutural de símbolos (tree-sitter).
-- **Offline e sem chave** — embeddings ONNX locais (Xenova) + sqlite-vec. Nenhuma API key.
-- **Economia de tokens** — todo resultado passa por smart-reducers determinísticos e limites de
-  saída, os resultados são Markdown denso (sem boilerplate de JSON) e o nome do projeto é injetado
-  no servidor, então o agente nunca precisa fornecê-lo.
-- **Somente leitura** — uma superfície de recuperação curada; o assistente mantém o próprio loop
-  de edição/execução.
-- **Enriquecimento pago opcional** — um passo opt-in e orçado via AWS Bedrock adiciona resumos de
-  arquivo e camadas de arquitetura verificadas onde mais importa. Desligado por padrão; o núcleo é
-  100% local.
+## Experimentar o RAG neste repositório
+
+Execute na raiz do clone. O primeiro uso de E5 pode baixar o modelo ONNX.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+node dist/cli/index.js index .
+node dist/cli/index.js docs add manual docs/rag
+node dist/cli/index.js docs index manual
+node dist/cli/index.js docs link manual .
+node dist/cli/index.js docs search manual "Como a geração anterior continua disponível?"
+node dist/cli/index.js docs status manual
+node dist/cli/index.js ui
+```
+
+No painel, abra **Documentação** e clique em um resultado para ler a passagem. Para indexar um site, use `docs add manual <URL> --depth 2 --pages 60`. Coleções podem ser vinculadas a vários projetos.
+
+```sh
+node dist/cli/index.js serve .
+# Em outro cliente, somente a coleção manual
+node dist/cli/index.js serve --collection manual
+```
+
+No cliente MCP, `rag_search_docs` retorna os IDs das passagens. Passe um ID como `chunk_id` a `rag_read_doc` ou navegue com `rag_doc_outline`. Em modo projeto, uma chamada pode combinar a explicação do manual e a implementação.
+
+```json
+{"name":"pack_context","arguments":{"query":"How is a complete semantic generation published?","sources":["code","docs"]}}
+```
+
+O padrão é E5 multilíngue local com FTS5, sqlite-vec e RRF. Granite e provedores HTTP podem ser selecionados por projeto ou coleção. [Arquitetura](docs/rag/README.md) · [Avaliação](docs/rag/avaliacao.md) · [Regras do repositório](AGENTS.md)
 
 ---
 
@@ -48,8 +63,8 @@ código — assim o agente para de ler arquivos inteiros pra adivinhar e fundame
 ```
 1) index  (você, uma vez)         2) serve  (o editor sobe isto)
    tree-sitter + FTS  ─┐             servidor MCP stdio ──lê──┐
-   embeddings ONNX    ─┼─→ índice SQLite + sqlite-vec ←───────┤  busca híbrida + reranker + tools
-   modelo reranker    ─┘             + watcher incremental robusto (mantém fresco ao vivo)
+   embeddings ONNX    ─┼─→ índice SQLite + sqlite-vec ←───────┤  busca híbrida + tools
+
 ```
 
 Indexar é um passo explícito (`index`). O servidor MCP (`serve`) lê esse índice em disco e expõe
@@ -79,7 +94,7 @@ camadas verificados por LLM.
 ```bash
 git clone <url-do-repo> code-context && cd code-context
 pnpm install      # compila módulos nativos (better-sqlite3, sqlite-vec, onnxruntime-node)
-pnpm build        # tsc + tsc-alias → dist/
+pnpm build        # TypeScript → dist/
 ```
 
 > O repo traz um `.npmrc` com `shamefully-hoist=true`. Ele é necessário para a árvore transitiva do
@@ -220,22 +235,9 @@ nunca o tocam. Para pular de vez: `pnpm install --no-optional`.
 
 ---
 
-## Opcional: reranker do Bedrock
+## Perfis semânticos e reranking
 
-Depois do merge FTS + vetor, a busca re-rankeia os melhores candidatos com um cross-encoder. O
-padrão é um modelo **ONNX local** (offline, rápido, grátis). Você pode trocar por um **modelo de
-rerank do Bedrock** (`amazon.rerank-v1:0`, `cohere.rerank-v3-5:0`) para mais precisão:
-
-```dotenv
-# no seu shell ou em ~/.code-context/.env  (reaproveita as creds AWS_*)
-CODE_CONTEXT_RERANK=bedrock
-CODE_CONTEXT_RERANK_MODEL=amazon.rerank-v1:0     # opcional; ou cohere.rerank-v3-5:0 / um ARN completo
-```
-
-> **Tradeoff:** o reranker roda **a cada busca**, então um backend de rede adiciona latência e um
-> **custo por query** do Bedrock em toda consulta. Prefira o reranker local a menos que você queira
-> mesmo a precisão extra. Se uma chamada do Bedrock falhar (sem creds, throttle), a busca cai na
-> ordem RRF — nunca quebra. Usa `@aws-sdk/client-bedrock-agent-runtime` (também dep opcional).
+Use `code-context profile . e5 --reranker Xenova/bge-reranker-base` para habilitar o reranker local de código. Use `code-context docs profile manual granite` e `code-context docs index manual` para trocar o modelo da coleção. A publicação é atômica após a verificação de cobertura. [Modelos e opções HTTP](docs/rag/README.md)
 
 ---
 
@@ -306,20 +308,16 @@ do editor — sem credenciais na config do launcher.
 |---|---|---|
 | `MCP_SERVER_NAME` | `code-context` | Nome mostrado ao cliente MCP no handshake |
 | `MCP_OUTPUT_CAP_LEVEL` | `economic` | Densidade da saída: `economic` → `ultra` |
-| `MCP_TOOLS` | `core` | Superfície somente-leitura: `core` (~12, menos = o agente escolhe melhor), `full` (todas), ou uma lista separada por vírgula |
+| `MCP_TOOLS` | `core` | Superfície somente-leitura: `core` (16, menos = o agente escolhe melhor), `full` (todas), ou uma lista separada por vírgula |
 | `MCP_EXEC` | — | `1` adiciona as tools opt-in `exec_command`/`write_stdin`/`list_sessions` POR CIMA das somente-leitura (nunca as substitui). Só em projetos confiáveis |
 | `CODE_CONTEXT_EXPLORER_PROVIDER` / `_MODEL` / `_INFERENCE` | backend do enrich | Provider+modelo do sub-agente `agent_explore` (defina no painel). Limites: `MCP_EXPLORE_MAX_CALLS`/`_BUDGET`/`_TIMEOUT_MS` |
 | `MCP_DATA_DIR` | `~/.code-context` | Local do índice + `.env` global |
 | `MCP_MODEL_CACHE_DIR` | `~/.mcp/models` | Cache de modelos ONNX locais |
 | `MCP_EMBEDDING_MODEL` | `Xenova/multilingual-e5-small` | Modelo de embedding local |
-| `MCP_EMBEDDINGS` | — | `bedrock` → usa embeddings AWS Titan no lugar do ONNX local (PAGO; reusa `AWS_*`; **exige re-index** — 1024-dim vs 384). `remote` → Cloudflare (com `MCP_INDEX_WORKER_URL`) |
-| `CODE_CONTEXT_EMBED_MODEL` | `amazon.titan-embed-text-v2:0` | Id do modelo de embedding do Bedrock |
 | `MCP_INDEX_BUDGET` | `1.00` | Teto padrão em USD para uma execução do `enrich` |
 | `CODE_CONTEXT_ANALYSIS` | — | `bedrock` ou `mock` — habilita o provider do `enrich` |
 | `CODE_CONTEXT_ANALYSIS_MODEL` | `amazon.titan-text-express-v1` | Id do modelo Bedrock |
 | `CODE_CONTEXT_ANALYSIS_INFERENCE` | — | `1` → prefixa o inference-profile da região |
-| `CODE_CONTEXT_RERANK` | — | backend do reranker: `bedrock` (modelo Bedrock), `none` (só RRF — desliga o **reranker ONNX local**, p/ setup sem ONNX); ausente = ONNX local |
-| `CODE_CONTEXT_RERANK_MODEL` | `amazon.rerank-v1:0` | Id do modelo de rerank do Bedrock (ou `cohere.rerank-v3-5:0` / um ARN) |
 | `AWS_REGION` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN` | — | Credenciais Bedrock (ou use `~/.aws`, SSO, role da instância) |
 | `MCP_INDEX_WORKER_URL` | — | Embeddings remotos opcionais (Cloudflare) em vez de locais |
 | `QDRANT_URL` / `PINECONE_HOST`+`PINECONE_API_KEY` | — | Vector store remoto opcional |
@@ -429,7 +427,7 @@ expõe. (A setting é experimental e só do VS Code; o agent mode não precisa d
 | Explorar | `agent_explore` / `agent_explore_result` — delega uma investigação ("ache/entenda/onde") a um SUB-AGENTE com modelo BARATO (definido no painel). Roda um loop somente-leitura sem limite de turnos e devolve um relatório markdown COMPLETO e sem cap (arquivos+linhas, símbolos, trechos, deps), pra o modelo caro não gastar token. Roda em BACKGROUND: o `agent_explore` devolve o relatório se terminar rápido, senão um job id — consulte com `agent_explore_result` (cada chamada faz long-poll abaixo do timeout do cliente) |
 | Índice | `reindex` (disparado pelo agente: constrói/atualiza o índice pelo chat — sem terminal) |
 
-Por padrão o `serve` expõe um **core enxuto** (~12 tools) — o agente escolhe melhor num conjunto
+Por padrão o `serve` expõe um **core enxuto** (16 tools) — o agente escolhe melhor num conjunto
 pequeno. Use `MCP_TOOLS=full` para a tabela inteira, ou `MCP_TOOLS=search,read_file,…` para um subset.
 
 **`exec` opcional** (desligado por padrão): `MCP_EXEC=1` (ou o toggle no painel) adiciona

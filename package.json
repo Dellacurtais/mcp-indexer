@@ -4,27 +4,29 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.22.0",
-  "description": "Local code-context server — indexes a repo and serves dense retrieval tools over MCP.",
+  "description": "Local semantic code and documentation retrieval over MCP, CLI and dashboard",
   "bin": {
     "code-context": "./dist/cli/index.js"
   },
   "files": [
     "dist",
-    "src/dashboard/public",
+    "src/adapters/inbound/dashboard/public",
+    "docs/rag",
     "templates",
     ".env.example",
     "README.md",
     "README.pt-BR.md"
   ],
   "scripts": {
-    "build": "tsc && tsc-alias",
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "dev": "tsx src/cli/index.ts",
     "ui": "tsx src/cli/index.ts ui",
     "pretest": "pnpm build",
-    "test": "node --test scripts/smoke.test.mjs",
+    "test": "node scripts/check-architecture.mjs && node --test scripts/smoke.test.mjs scripts/rag.test.mjs",
     "perf:search": "node scripts/perf-search.mjs",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "pnpm build",
+    "check:architecture": "node scripts/check-architecture.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.2.0",
@@ -55,7 +57,7 @@
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.13.10",
-    "tsc-alias": "^1.8.17",
+    "prettier": "3.6.2",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   },

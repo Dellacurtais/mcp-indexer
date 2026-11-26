@@ -1,0 +1,90 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
+import ts from 'typescript';
+
+function isConstantValue(value) {
+  if (!value) return false;
+  if (ts.isAsExpression(value) || ts.isSatisfiesExpression(value) || ts.isParenthesizedExpression(value))
+    return isConstantValue(value.expression);
+  if (
+    ts.isStringLiteralLike(value) ||
+    ts.isNumericLiteral(value) ||
+    [
+      ts.SyntaxKind.RegularExpressionLiteral,
+      ts.SyntaxKind.TrueKeyword,
+      ts.SyntaxKind.FalseKeyword,
+      ts.SyntaxKind.NullKeyword,
+    ].includes(value.kind)
+  )
+    return true;
+  if (ts.isArrayLiteralExpression(value))
+    return value.elements.length > 0 && value.elements.every(isConstantValue);
+  if (ts.isObjectLiteralExpression(value))
+    return (
+      value.properties.length > 0 &&
+      value.properties.every((p) => ts.isPropertyAssignment(p) && isConstantValue(p.initializer))
+    );
+  if (ts.isBinaryExpression(value)) return isConstantValue(value.left) && isConstantValue(value.right);
+  return (
+    ts.isNewExpression(value) &&
+    ts.isIdentifier(value.expression) &&
+    ['Set', 'Map'].includes(value.expression.text) &&
+    value.arguments?.length > 0 &&
+    value.arguments.every(isConstantValue)
+  );
+}
+
+const paths = readdirSync('src', { recursive: true }).filter((f) => /\.(?:ts|js|css|html)$/.test(f));
+const failures = [];
+let largest = { path: '', lines: 0 };
+for (const entry of paths) {
+  const file = 'src/' + entry.replaceAll('\\', '/'),
+    body = readFileSync(file, 'utf8');
+  const lines = body.trimEnd().split(/\r?\n/).length;
+  if (lines > largest.lines) largest = { path: file, lines };
+  if (lines > 600) failures.push(file + ' has ' + lines + ' lines (maximum 600)');
+  if (!file.endsWith('.ts')) continue;
+  const ast = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true);
+  const classes = ast.statements.some(ts.isClassDeclaration);
+  for (const s of ast.statements) {
+    if ((ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) && !file.includes('/interfaces/'))
+      failures.push(file + ' declares ' + s.name.text + ' outside interfaces');
+    if (
+      classes &&
+      (ts.isFunctionDeclaration(s) ||
+        (ts.isVariableStatement(s) &&
+          s.declarationList.declarations.some(
+            (d) =>
+              d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer)),
+          )))
+    )
+      failures.push(file + ' has a module-level helper beside a class');
+    if (ts.isVariableStatement(s)) {
+      for (const d of s.declarationList.declarations) {
+        const name = d.name.getText(ast);
+        if (classes) failures.push(file + ' declares module state or a constant beside a class: ' + name);
+        else if (
+          s.declarationList.flags & ts.NodeFlags.Const &&
+          !file.includes('/constants/') &&
+          (/^[A-Z][A-Z_0-9]*$/.test(name) || isConstantValue(d.initializer))
+        )
+          failures.push(file + ' declares a module constant outside constants/: ' + name);
+      }
+    }
+    if (!(ts.isImportDeclaration(s) || ts.isExportDeclaration(s)) || !s.moduleSpecifier) continue;
+    const spec = s.moduleSpecifier.text;
+    if (!spec.startsWith('.')) continue;
+    const dest = relative(process.cwd(), resolve(dirname(file), spec)).replaceAll('\\', '/');
+    if (file.startsWith('src/domain/') && !dest.startsWith('src/domain/'))
+      failures.push(file + ' imports ' + dest);
+    if (file.startsWith('src/application/') && !/^src\/(application|domain)\//.test(dest))
+      failures.push(file + ' imports ' + dest);
+  }
+}
+if (failures.length) {
+  console.error(failures.join('\n'));
+  process.exitCode = 1;
+} else
+  console.log(
+    paths.length + ' source files checked. Largest: ' + largest.path + ' (' + largest.lines + ' lines).',
+  );

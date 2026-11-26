@@ -1,25 +1,47 @@
-import { digest } from '../../domain/retrieval/text.js';
-import type { IndexItem, Scope, SemanticReport, VectorKind } from '../../domain/retrieval/types.js';
-import type { GenerationPort, ModelPort } from '../ports/semantic-index.js';
+import type { IndexItem, Scope, SemanticReport, VectorKind } from '../../domain/retrieval/profiles.js';
+import { digest } from '../../domain/retrieval/utils/text.js';
+import { vectorSpace } from '../../domain/retrieval/utils/vector-space.js';
+import type { GenerationPort, ModelPort } from '../ports/interfaces/semantic-index.js';
 
 export class SemanticIndex {
-  constructor(readonly store: GenerationPort, readonly models: ModelPort) {}
+  constructor(
+    readonly store: GenerationPort,
+    readonly models: ModelPort,
+  ) {}
 
-  async rebuild(scope: Scope, items: IndexItem[], signal?: AbortSignal, progress?: (done: number, total: number) => void) {
+  async rebuild(
+    scope: Scope,
+    items: IndexItem[],
+    signal?: AbortSignal,
+    progress?: (done: number, total: number) => void,
+    revision = this.store.revision(scope),
+  ) {
     const profile = this.store.profile(scope);
-    const manifest = digest(JSON.stringify([profile, items.map(i => [i.key, i.hash, i.entity, i.kind]).sort((a,b)=>a[0].localeCompare(b[0]))]));
+    const manifest = digest(
+      JSON.stringify([
+        vectorSpace(profile),
+        items.map((i) => [i.key, i.hash, i.entity, i.kind]).sort((a, b) => a[0].localeCompare(b[0])),
+      ]),
+    );
     const active = this.store.active(scope);
+    if (revision !== this.store.revision(scope)) throw Error('A newer index revision is pending');
     if (active?.manifest === manifest) return { id: active.id, embedded: 0, total: items.length };
-    const id = this.store.begin(scope, profile, manifest, items.length);
+    const id = this.store.begin(scope, profile, manifest, items.length, revision);
     let embedded = 0;
     try {
-      const reusable = active && JSON.stringify(active.profile) === JSON.stringify(profile)
-        ? this.store.copyUnchanged(id, active.id, items) : new Set<string>();
-      const pending = items.filter(item => !reusable.has(item.key));
+      const reusable =
+        active && vectorSpace(active.profile) === vectorSpace(profile)
+          ? this.store.copyUnchanged(id, active.id, items)
+          : new Set<string>();
+      const pending = items.filter((item) => !reusable.has(item.key));
       for (let i = 0; i < pending.length; i += 16) {
         signal?.throwIfAborted();
         const batch = pending.slice(i, i + 16);
-        const vectors = await this.models.embed(profile, batch.map(item => item.text), false);
+        const vectors = await this.models.embed(
+          profile,
+          batch.map((item) => item.text),
+          false,
+        );
         signal?.throwIfAborted();
         this.store.write(id, batch, vectors, profile.dimensions);
         embedded += batch.length;
@@ -40,10 +62,15 @@ export class SemanticIndex {
     if (!active.expected) return { hits: [], generation: active.id };
     try {
       const [vector] = await this.models.embed(active.profile, [text], true);
-      if (!vector || vector.length !== active.profile.dimensions) throw Error('Query embedding dimensions differ from active index');
+      if (!vector || vector.length !== active.profile.dimensions)
+        throw Error('Query embedding dimensions differ from active index');
       return { hits: this.store.nearest(active.id, vector, kinds, limit), generation: active.id };
     } catch (error) {
-      return { generation: active.id, hits: [], error: error instanceof Error ? error.message : String(error) };
+      return {
+        generation: active.id,
+        hits: [],
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
   }
 }

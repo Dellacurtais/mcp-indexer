@@ -1,0 +1,42 @@
+[
+  [
+    "nemotron-no-codestudio.md",
+    "How many indexed files and physical vectors were verified before serving the Nemotron generation?",
+    "Escopo da geração"
+  ],
+  [
+    "recuperacao-de-memoria.md",
+    "O que o agente deixa de consultar quando peço para ignorar a memória?",
+    "Exemplo"
+  ],
+  [
+    "rrf.md",
+    "Qual o cálculo numérico para combinar o primeiro lugar lexical e o quarto vetorial com K igual a 60?",
+    "Exemplo"
+  ],
+  [
+    "embeddings.md",
+    "Which accelerators does ONNX try on Linux, Windows and macOS, and when does it retry on CPU?",
+    "Execução no dispositivo e exemplo"
+  ],
+  [
+    "busca-lexical.md",
+    "No exemplo de planQuery, qual ferramenta confirma a ocorrência literal de uma string?",
+    "Exemplo"
+  ],
+  [
+    "expansao-por-grafo.md",
+    "Which caller could be picked up when planQuery is a seed for graph expansion?",
+    "Exemplo"
+  ],
+  [
+    "recuperacao-local.md",
+    "Com Granite ativo, quais partes do fluxo ainda podem depender de rede?",
+    "Exemplo"
+  ],
+  [
+    "grounding-e-proveniencia.md",
+    "What is the relationship between grounding an answer in inspected evidence and provenance?",
+    "O que é"
+  ]
+]

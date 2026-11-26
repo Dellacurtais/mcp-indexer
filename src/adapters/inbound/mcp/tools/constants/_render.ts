@@ -1,0 +1,30 @@
+export const CALLABLE = new Set(['function', 'method', 'constructor', 'getter', 'setter']);
+
+/** Filename-convention → role. Returns null when nothing matches (never guesses). */
+export const ROLE_RULES: Array<[RegExp, string]> = [
+  [/\.module\.ts$/i, 'Angular module'],
+  [/\.component\.ts$/i, 'Angular component'],
+  [/\.directive\.ts$/i, 'Angular directive'],
+  [/\.pipe\.ts$/i, 'Angular pipe'],
+  [/\.guard\.ts$/i, 'route guard'],
+  [/\.resolver\.ts$/i, 'route resolver'],
+  [/\.(spec|test)\.[cm]?[tj]sx?$/i, 'test'],
+  [/\.controller\.ts$/i, 'controller'],
+  [/controller\.(cs|java|kt|php|rb|go)$/i, 'controller'],
+  [/repository\.(cs|java|kt|php|rb|ts)$/i, 'repository'],
+  [/dbcontext\.cs$/i, 'repository'],
+  [/\.service\.ts$/i, 'service'],
+  [/service\.(cs|java|kt|php|rb)$/i, 'service'],
+  [/\.dto\.ts$/i, 'DTO'],
+  [/(dto|viewmodel)\.(cs|java|kt|php)$/i, 'DTO'],
+  [/\.model\.ts$/i, 'model'],
+  [/(model|entity)\.(cs|java|kt|php|rb)$/i, 'model'],
+  [/^models\.py$/i, 'model'],
+  [/^views\.py$/i, 'view'],
+  [/^serializers\.py$/i, 'serializer'],
+  [/\.enum\.ts$/i, 'enum'],
+  [/\.interface\.ts$/i, 'interface'],
+  [/\.config\.[cm]?[tj]s$/i, 'config'],
+  [/\.routes?\.ts$/i, 'routes'],
+  [/\.store\.ts$/i, 'store'],
+];

@@ -1,0 +1,30 @@
+# Regras de engenharia do mcp-indexer
+
+Estas regras valem em todo o repositório, inclusive durante a reescrita de arquivos legados. O comando público do pacote é `code-context`.
+
+## Arquitetura hexagonal
+
+- Organize o TypeScript por responsabilidade e por área, como código, documentação e recuperação semântica.
+- Coloque entidades, regras e transformações de domínio em `src/domain/<área>/`. O domínio depende apenas do próprio domínio.
+- Coloque casos de uso em `src/application/<área>/` e contratos de entrada e saída em `src/application/ports/interfaces/`. A aplicação depende do domínio e dos contratos.
+- Implemente integrações em `src/adapters/outbound/`. SQLite, sistemas de arquivos, coleta HTTP e provedores de modelos pertencem a essa camada.
+- CLI, MCP e painel são adaptadores de entrada em `src/adapters/inbound/`. Eles chamam os mesmos casos de uso. Conecte implementações concretas em `src/bootstrap/`.
+- Use classes TypeScript com uma responsabilidade clara para serviços, casos de uso e adaptadores. Injete dependências pelo construtor, usando contratos na fronteira da aplicação.
+
+## Interfaces, utilitários e constantes
+
+- Declare interfaces, DTOs, tipos nomeados e formatos de linhas do banco em uma pasta `interfaces/` da área que os possui. Importe contratos com `import type` quando usados apenas como tipos.
+- Mantenha funções utilitárias em arquivos dentro de `utils/` na área proprietária. Use nomes que descrevam sua função. Métodos que operam sobre o estado e as invariantes da classe pertencem à classe.
+- Um arquivo de classe contém a implementação da classe. Extraia para as pastas acima qualquer interface, tipo nomeado ou função utilitária de módulo que apareça junto dela.
+- Por exemplo, o adaptador SQLite importa `StoredGeneration` de `interfaces/stored-generation.ts` e `generationTable` de `utils/generation-table.ts`. Essa organização vale mesmo para contratos e funções usados por uma única classe.
+
+- Declare constantes de módulo em `constants/` da área proprietária. Separe limites, padrões de configuração, expressões regulares, esquemas estáticos e referências fixas a dependências. Importe esses valores na classe ou no caso de uso que os consome.
+- Em `adapters/outbound/sources/`, a referência `robotsParser`, o identificador do coletor e os limites de coleta ficam em `constants/web-source.ts`. O contrato de leitura das regras fica em `interfaces/robots-policy.ts` e as operações de HTTP em `utils/web-source.ts`.
+- Use variáveis locais para valores calculados em cada chamada. Mantenha sessões, conexões e registros de handlers junto ao componente que gerencia seu ciclo de vida.
+
+## Tamanho e manutenção
+
+- Procure manter cada arquivo de código-fonte abaixo de **500 linhas físicas**. Ao se aproximar de 500, divida por responsabilidade. **600 linhas físicas é o máximo por arquivo**.
+- Evite arquivos que concentrem responsabilidades de vários componentes. Preserve a legibilidade, nomes descritivos e formatação normal ao dividir um arquivo.
+- Refaça o código legado na camada apropriada e atualize os consumidores até os pontos de entrada públicos. Preserve os contratos públicos documentados e a leitura de índices anteriores.
+- Antes de concluir uma mudança, execute `pnpm check:architecture`, `pnpm typecheck` e `pnpm test`. A verificação estrutural confere o limite por arquivo, a localização de interfaces e constantes, funções ou estado de módulo ao lado de classes e a direção das dependências do domínio e da aplicação.
