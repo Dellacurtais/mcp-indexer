@@ -195,6 +195,20 @@ test(
       ]);
       const search = (client, query) => json(client, 'rag_search_docs', { query, mode: 'fts' });
       const hit = (await search(collection, 'restoreCache')).hits[0];
+      await route('/manual/profile', {
+        profile: 'remote',
+        model: 'fixture',
+        revision: 'r1',
+        dimensions: 2,
+        endpoint: web.url + '/embeddings',
+        reranker: 'fixture-reranker',
+        rerankEndpoint: web.url + '/rerank',
+      });
+      const reranked = await json(collection, 'rag_search_docs', { query: 'saved snapshot', mode: 'hybrid' });
+      assert.ok(
+        reranked.hits.length > 1 && !reranked.diagnostics.degraded.length && web.requests.includes('/rerank'),
+      );
+      assert.equal((await route('/manual/index', {})).generation, built.generation);
       assert.equal(hit.anchor, 'cache');
       assert.match((await route('/manual/read/' + hit.id)).content, /restoreCache/);
       assert.match((await search(allowed, 'UniqueClock')).hits[0].uri, /example.html/);

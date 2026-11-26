@@ -12,6 +12,8 @@
     "dist",
     "src/adapters/inbound/dashboard/public",
     "docs/rag",
+    "AGENTS.md",
+    "evals/rag",
     "templates",
     ".env.example",
     "README.md",

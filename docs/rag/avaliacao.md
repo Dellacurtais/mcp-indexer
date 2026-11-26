@@ -51,6 +51,8 @@ Em um teste em loopback, uma atualização documental ficou legível em **30 ms*
 
 Os testes exercitam banco novo, banco SQLite no esquema 1, leitura durante reconstrução, cancelamento, falha do modelo, rejeição de publicação incompleta, edições, exclusões, pasta desconectada, site fora do ar, bloqueio por robots e limites de coleta. CLI, painel e MCP usam as mesmas fontes. O teste com PDF lê uma página com texto. O teste misto exige citação da documentação e símbolo da implementação. Em Chrome headless, a busca no manual real retornou cinco resultados e o painel abriu o texto da passagem selecionada.
 
+Uma cópia do índice produzido pelo executável antigo devolveu dez símbolos por busca vetorial antes da nova publicação. Após reindexar, a primeira geração nova também devolveu dez. O histórico do banco registrou as versões 1 e 2.
+
 A troca local E5 → Granite foi exercitada com os pesos ONNX dos dois modelos. E5 continuou ativo após a configuração e uma nova geração Granite de 384 dimensões passou a responder depois da indexação. Os contratos HTTP foram testados em loopback. Os números de recuperação acima correspondem ao E5 e aos corpora descritos.
 
 ## Reproduzir
