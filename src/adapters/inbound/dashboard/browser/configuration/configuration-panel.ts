@@ -1,4 +1,4 @@
-import type { EnvFile } from '../../interfaces/env-file.js';
+import type { ConfigurationSnapshot } from '../../routes/interfaces/configuration.js';
 import type { DashboardClient } from '../http/dashboard-client.js';
 import type { DashboardPanel } from '../interfaces/dashboard-panel.js';
 import { bindAction, byId, errorMessage, feedback } from '../utils/dom.js';
@@ -30,7 +30,10 @@ export class ConfigurationPanel implements DashboardPanel {
   async activate(): Promise<void> {
     const revision = ++this.revision;
     this.saveButton.disabled = true;
-    const [config] = await Promise.all([this.http.get<EnvFile>(CONFIG_API), this.copilot.refresh()]);
+    const [config] = await Promise.all([
+      this.http.get<ConfigurationSnapshot>(CONFIG_API),
+      this.copilot.refresh(),
+    ]);
     if (revision !== this.revision) return;
     this.restore(config);
     this.saveButton.disabled = false;
@@ -41,7 +44,7 @@ export class ConfigurationPanel implements DashboardPanel {
     feedback(byId('models-status'), 'Erro: ' + errorMessage(error), 'error');
   }
 
-  private restore(config: EnvFile): void {
+  private restore(config: ConfigurationSnapshot): void {
     byId('env-path').textContent = config.path;
     this.aws.restore(config.values);
     this.budget.value = config.values.MCP_INDEX_BUDGET ?? '';
@@ -53,7 +56,7 @@ export class ConfigurationPanel implements DashboardPanel {
     const revision = ++this.revision;
     const out = byId('config-save-result');
     feedback(out, 'salvando…');
-    const config = await this.http.post<EnvFile>(CONFIG_API, {
+    const config = await this.http.post<ConfigurationSnapshot>(CONFIG_API, {
       ...this.aws.settings(),
       ...this.models.settings(),
       MCP_INDEX_BUDGET: this.budget.value,

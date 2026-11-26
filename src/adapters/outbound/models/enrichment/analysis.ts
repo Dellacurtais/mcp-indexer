@@ -1,4 +1,6 @@
-import { humanizeBedrockError, priceFor, resolveModelId } from '../../llm/bedrock/util.js';
+import { humanizeBedrockError } from '../../llm/bedrock/utils/bedrock-error.js';
+import { priceFor } from '../../llm/bedrock/utils/model-pricing.js';
+import { resolveModelId } from '../../../../domain/providers/utils/bedrock-model.js';
 import type { ChatProvider } from '../../llm/interfaces/chat-provider.js';
 import { ANALYZE_SYSTEM, SYNTH_SYSTEM } from './constants/analysis.js';
 import type {
@@ -214,4 +216,4 @@ export type {
   AnalysisResult,
   ProjectSynthesis,
 } from './interfaces/analysis.js';
-export { createAnalysisService, normalizeLayer } from './utils/analysis.js';
+export { normalizeLayer } from './utils/analysis.js';

@@ -3,7 +3,7 @@ import { DashboardHttpError } from '../http/dashboard-http-error.js';
 import { bindAction, byId, errorMessage, feedback } from '../utils/dom.js';
 import { MILLISECONDS_PER_SECOND } from '../constants/time.js';
 import { COPILOT_API, DEFAULT_POLL_SECONDS } from './constants/providers.js';
-import type { CopilotStatus, DeviceStart, DeviceStatus } from './interfaces/providers.js';
+import type { CopilotStatus, DeviceStart, DeviceStatus } from '../../routes/interfaces/copilot.js';
 
 export class CopilotConnection {
   connected = false;

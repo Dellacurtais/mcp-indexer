@@ -1,4 +1,4 @@
-import type { ProviderStore } from '../../sqlite/provider-store.js';
+import type { CopilotAccessProvider } from '../../../../application/ports/interfaces/copilot.js';
 import type {
   ChatMessage,
   ChatOptions,
@@ -7,9 +7,9 @@ import type {
   ChatUsage,
   ToolCall,
 } from '../interfaces/chat-provider.js';
-import { DEFAULT_BASE, responsesOnly } from './constants/chat-provider.js';
+import { responsesOnly } from './constants/chat-provider.js';
 import type { OpenAIResponse, ResponsesResponse } from './interfaces/chat-provider.js';
-import { copilotHeaders, getStoredCopilotEndpoints, refreshIfExpired } from './oauth.js';
+import { copilotHeaders } from './utils/headers.js';
 import {
   isUnsupportedApi,
   mapFinish,
@@ -23,21 +23,17 @@ import {
 export class CopilotChatProvider implements ChatProvider {
   readonly name = 'copilot';
   readonly model: string;
-  private providerId: string;
-
   constructor(
-    private store: ProviderStore,
-    opts: { model?: string; providerId?: string } = {},
+    private readonly access: CopilotAccessProvider,
+    model?: string,
   ) {
-    this.model = opts.model ?? 'gpt-4o-mini';
-    this.providerId = opts.providerId ?? 'copilot';
+    this.model = model ?? 'gpt-4o-mini';
   }
 
   private async creds(): Promise<{ token: string; baseURL: string }> {
-    const token = await refreshIfExpired(this.store, this.providerId);
-    if (!token) throw new Error('Copilot not connected — run: code-context login copilot');
-    const baseURL = getStoredCopilotEndpoints(this.store, this.providerId) ?? DEFAULT_BASE;
-    return { token, baseURL };
+    const access = await this.access.current();
+    if (!access) throw new Error('Copilot not connected — run: code-context login copilot');
+    return access;
   }
 
   async chat(messages: ChatMessage[], opts?: ChatOptions): Promise<ChatResult> {

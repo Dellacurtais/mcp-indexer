@@ -43,7 +43,8 @@ for (const entry of paths) {
   const lines = body.trimEnd().split(/\r?\n/).length;
   if (lines > largest.lines) largest = { path: file, lines };
   if (lines > 600) failures.push(file + ' has ' + lines + ' lines (maximum 600)');
-  if (/\.[cm]?jsx?$/.test(file)) failures.push(file + ' contains handwritten runtime JavaScript; use TypeScript');
+  if (/\.[cm]?jsx?$/.test(file))
+    failures.push(file + ' contains handwritten runtime JavaScript; use TypeScript');
   if (!file.endsWith('.ts')) continue;
   const ast = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true);
   const classes = ast.statements.some(ts.isClassDeclaration);
@@ -92,8 +93,22 @@ for (const entry of paths) {
     }
     if (!(ts.isImportDeclaration(s) || ts.isExportDeclaration(s)) || !s.moduleSpecifier) continue;
     const spec = s.moduleSpecifier.text;
+    const providerRoute = /^src\/adapters\/inbound\/dashboard\/routes\/(config|copilot)\.ts$/.test(file);
+    if (
+      providerRoute &&
+      /^(?:@aws-sdk\/|better-sqlite3\b|dotenv\b|proper-lockfile\b|node:(?:fs|sqlite)\b)/.test(spec)
+    )
+      failures.push(file + ' imports infrastructure directly: ' + spec);
     if (!spec.startsWith('.')) continue;
     const dest = relative(process.cwd(), resolve(dirname(file), spec)).replaceAll('\\', '/');
+    if (
+      providerRoute &&
+      (dest.startsWith('src/adapters/outbound/') ||
+        dest.startsWith('src/bootstrap/') ||
+        (dest.startsWith('src/application/') &&
+          !(dest.startsWith('src/application/ports/interfaces/') && s.importClause?.isTypeOnly)))
+    )
+      failures.push(file + ' bypasses a provider application port: ' + dest);
     if (file.startsWith('src/domain/') && !dest.startsWith('src/domain/'))
       failures.push(file + ' imports ' + dest);
     if (file.startsWith('src/application/') && !/^src\/(application|domain)\//.test(dest))

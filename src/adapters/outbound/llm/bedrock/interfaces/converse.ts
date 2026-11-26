@@ -1,13 +1,12 @@
 import type { ChatMessage, ChatUsage, ToolCall, ToolSpec } from '../../interfaces/chat-provider.js';
 
-export interface ConverseCreds {
-  region: string;
-  accessKeyId?: string;
-  secretAccessKey?: string;
-  sessionToken?: string;
+export interface BedrockRuntime {
+  client: ConverseClient;
+  sdk: BedrockSdk;
 }
 
 export interface ConverseClient {
+  destroy(): void;
   send: (cmd: unknown) => Promise<{
     output?: { message?: { content?: Array<Record<string, unknown>> } };
     usage?: { inputTokens?: number; outputTokens?: number; cacheReadInputTokens?: number };

@@ -16,3 +16,5 @@ export const MANAGED_KEYS = new Set([
 
 /** Keys whose value must never be echoed back to the browser. */
 export const SECRET_KEYS = new Set(['AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN']);
+
+export const MASKED_SETTING = '<set>';

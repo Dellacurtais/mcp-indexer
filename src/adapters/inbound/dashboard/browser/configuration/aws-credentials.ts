@@ -1,8 +1,7 @@
-import type { ModelOption } from '../../interfaces/models-discovery.js';
+import type { BedrockTestResult, ModelOption } from '../../routes/interfaces/configuration.js';
 import type { DashboardClient } from '../http/dashboard-client.js';
 import { bindAction, byId, errorMessage, feedback } from '../utils/dom.js';
 import { AWS_TEST_API } from './constants/providers.js';
-import type { AwsTestResult } from './interfaces/providers.js';
 
 export class AwsCredentials {
   private readonly region = byId<HTMLInputElement>('aws-region');
@@ -58,7 +57,7 @@ export class AwsCredentials {
     const out = byId('aws-test-result');
     feedback(out, 'testando…');
     const model = this.model();
-    const result = await this.http.post<AwsTestResult>(AWS_TEST_API, {
+    const result = await this.http.post<BedrockTestResult>(AWS_TEST_API, {
       region: this.region.value.trim() || undefined,
       accessKeyId: this.access.value.trim() || undefined,
       secretAccessKey: this.secret.value || undefined,

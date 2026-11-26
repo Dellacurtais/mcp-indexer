@@ -8,6 +8,9 @@ export const COPILOT_EDITOR_HEADERS = {
 
 export const DEVICE_CODE_URL = 'https://github.com/login/device/code';
 
+export const GITHUB_USER_URL = 'https://api.github.com/user';
+export const DEFAULT_SLOW_DOWN_SECONDS = 10;
+
 export const ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token';
 
 export const COPILOT_TOKEN_URL = 'https://api.github.com/copilot_internal/v2/token';

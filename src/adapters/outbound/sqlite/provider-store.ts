@@ -65,6 +65,10 @@ export class ProviderStore {
     if (this.ownsConnection) this.db.close();
   }
 
+  transaction<T>(write: () => T): T {
+    return this.db.transaction(write).immediate();
+  }
+
   // ─── Providers ─────────────────────────────────────────────────
   listProviders(filter?: providers.ListProvidersFilter): ProviderConfig[] {
     return providers.list(this.db, filter);

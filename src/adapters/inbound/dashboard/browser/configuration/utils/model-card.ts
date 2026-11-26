@@ -1,4 +1,4 @@
-import type { ModelOption } from '../../../interfaces/models-discovery.js';
+import type { ModelOption } from '../../../routes/interfaces/configuration.js';
 import { node } from '../../utils/dom.js';
 
 export function modelCard(model: ModelOption): HTMLButtonElement {

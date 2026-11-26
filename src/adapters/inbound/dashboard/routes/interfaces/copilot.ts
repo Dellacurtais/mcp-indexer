@@ -1,5 +1,5 @@
-export interface Pending {
-  device_code: string;
-  interval: number;
-  expiresAt: number;
-}
+export type {
+  CopilotStatus,
+  DeviceStart,
+  DeviceStatus,
+} from '../../../../../domain/providers/interfaces/copilot.js';

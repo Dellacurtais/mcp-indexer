@@ -5,16 +5,21 @@ import type {
   ChatResult,
   FinishReason,
 } from '../interfaces/chat-provider.js';
-import { converse, type ConverseCreds } from './converse.js';
+import type { AwsCredentials } from '../../../../domain/providers/interfaces/bedrock.js';
+import type { BedrockRuntimePool } from './runtime-pool.js';
 import type { BedrockChatOptions } from './interfaces/chat-provider.js';
-import { priceFor, resolveModelId } from './util.js';
+import { priceFor } from './utils/model-pricing.js';
+import { resolveModelId } from '../../../../domain/providers/utils/bedrock-model.js';
 
 export class BedrockChatProvider implements ChatProvider {
   readonly name = 'bedrock';
   readonly model: string;
-  private creds: ConverseCreds;
+  private readonly creds: AwsCredentials;
 
-  constructor(opts: BedrockChatOptions) {
+  constructor(
+    opts: BedrockChatOptions,
+    private readonly runtimes: BedrockRuntimePool,
+  ) {
     const region = opts.region ?? process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? 'us-east-1';
     // Default to a cheap, tool-capable model — the explorer's whole point.
     this.model = resolveModelId(opts.model ?? 'amazon.nova-lite-v1:0', region, opts.inference ?? false);
@@ -27,7 +32,7 @@ export class BedrockChatProvider implements ChatProvider {
   }
 
   async chat(messages: ChatMessage[], opts?: ChatOptions): Promise<ChatResult> {
-    const r = await converse(this.creds, {
+    const r = await this.runtimes.converse(this.creds, {
       modelId: this.model,
       messages,
       tools: opts?.tools,

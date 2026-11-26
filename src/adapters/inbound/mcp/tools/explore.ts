@@ -1,4 +1,4 @@
-import { createChatProvider } from '../../../outbound/llm/factory.js';
+import { createChatProvider } from '../../../../bootstrap/chat-provider.js';
 import { runExplorer } from '../explorer/explorer.js';
 import { resolveExplorerTarget } from '../explorer/model-select.js';
 import type { ToolContext } from '../interfaces/context.js';

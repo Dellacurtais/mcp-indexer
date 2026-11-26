@@ -1,8 +1,8 @@
-import type { ModelOption } from '../../interfaces/models-discovery.js';
+import type { ModelCatalog, ModelOption } from '../../routes/interfaces/configuration.js';
 import type { DashboardClient } from '../http/dashboard-client.js';
 import { byId, errorMessage, feedback } from '../utils/dom.js';
 import { BEDROCK_MODELS_API, COPILOT_API } from './constants/providers.js';
-import type { ModelCatalog, ModelChoice } from './interfaces/providers.js';
+import type { ModelChoice } from './interfaces/providers.js';
 import { modelCard } from './utils/model-card.js';
 
 export class ModelPicker {

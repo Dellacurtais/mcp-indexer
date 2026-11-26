@@ -1,47 +1,12 @@
-import type { ChatMessage, ToolCall, ToolSpec } from '../interfaces/chat-provider.js';
+import type { ChatMessage, ToolCall, ToolSpec } from '../../interfaces/chat-provider.js';
 import type {
   BedrockBlock,
   BedrockMsg,
-  BedrockSdk,
-  ConverseClient,
-  ConverseCreds,
+  BedrockRuntime,
   ConverseRequest,
   ConverseResponse,
-} from './interfaces/converse.js';
-import { humanizeBedrockError } from './util.js';
-
-const clientCache = new Map<string, Promise<{ client: ConverseClient; sdk: BedrockSdk }>>();
-
-async function getClient(creds: ConverseCreds): Promise<{ client: ConverseClient; sdk: BedrockSdk }> {
-  const key = `${creds.region}|${creds.accessKeyId ?? ''}|${creds.sessionToken ?? ''}`;
-  let p = clientCache.get(key);
-  if (!p) {
-    p = (async () => {
-      let sdk: BedrockSdk;
-      try {
-        const modName = '@aws-sdk/client-bedrock-runtime';
-        sdk = (await import(/* @vite-ignore */ modName)) as unknown as BedrockSdk;
-      } catch (e) {
-        throw new Error(
-          'Bedrock requires @aws-sdk/client-bedrock-runtime. Install with: ' +
-            `pnpm add @aws-sdk/client-bedrock-runtime (${(e as Error).message})`,
-        );
-      }
-      const credentials =
-        creds.accessKeyId && creds.secretAccessKey
-          ? {
-              accessKeyId: creds.accessKeyId,
-              secretAccessKey: creds.secretAccessKey,
-              sessionToken: creds.sessionToken,
-            }
-          : undefined; // else fall back to the SDK default credential chain (env, profile, role)
-      const client = new sdk.BedrockRuntimeClient({ region: creds.region, credentials });
-      return { client, sdk };
-    })();
-    clientCache.set(key, p);
-  }
-  return p;
-}
+} from '../interfaces/converse.js';
+import { humanizeBedrockError } from './bedrock-error.js';
 
 /** Map one ChatMessage to a Bedrock role + content blocks (system handled separately). */
 function mapOne(m: ChatMessage): BedrockMsg {
@@ -95,9 +60,10 @@ function mapToolChoice(choice: ConverseRequest['toolChoice']): unknown | undefin
   return choice === 'required' ? { any: {} } : undefined;
 }
 
-export async function converse(creds: ConverseCreds, req: ConverseRequest): Promise<ConverseResponse> {
-  const { client, sdk } = await getClient(creds);
-
+export async function sendConverse(
+  { client, sdk }: BedrockRuntime,
+  req: ConverseRequest,
+): Promise<ConverseResponse> {
   // Pull system text out of the messages (Converse wants it top-level).
   const systemParts = req.messages.filter((m) => m.role === 'system').map((m) => m.content);
   const sys = [req.system, ...systemParts]
@@ -142,4 +108,3 @@ export async function converse(creds: ConverseCreds, req: ConverseRequest): Prom
     stopReason: resp.stopReason ?? 'end_turn',
   };
 }
-export type { ConverseCreds, ConverseRequest, ConverseResponse } from './interfaces/converse.js';

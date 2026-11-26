@@ -27,6 +27,7 @@ Estas regras valem em todo o repositório, inclusive durante a reescrita de arqu
 - Escreva o código executável de `src/` em TypeScript. O navegador inicia em `src/adapters/inbound/dashboard/browser/main.ts`. Organize cada aba em sua pasta de funcionalidade e mantenha a navegação em `browser/navigation/`.
 - Coloque contratos HTTP compartilhados com as rotas em `dashboard/routes/interfaces/`. Coloque tipos de estado, auxiliares e valores fixos de cada funcionalidade nas respectivas pastas `interfaces/`, `utils/` e `constants/`. Importe os tipos de domínio e os contratos HTTP com `import type`.
 - Mantenha HTML, CSS e recursos estáticos em `dashboard/public/`. O navegador carrega os módulos ES compilados de `dist/adapters/inbound/dashboard/browser/`. Preserve o carregamento pelo comando instalado `code-context ui`.
+- As rotas de configuração e Copilot tratam métodos, parâmetros, corpo, status e serialização HTTP. Injete as portas da aplicação nas rotas e faça a composição em `bootstrap/provider-services.ts`. O painel e o CLI de login compartilham o caso de uso OAuth. Mantenha o SDK Bedrock, o cliente GitHub, o arquivo de configuração e as transações SQLite nos adaptadores de saída.
 - Ao mudar as abas, execute também `pnpm test:dashboard:browser`. Use `pnpm exec playwright-core install chromium` para instalar o navegador de teste ou indique um Chrome local com `DASHBOARD_CHROME_EXECUTABLE`.
 
 ## Tamanho e manutenção
