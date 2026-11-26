@@ -1,3 +1,4 @@
+import { STRUCTURAL_NODE_TYPES } from '../constants/symbols.js';
 import Parser from 'web-tree-sitter';
 import type { LLMSymbol, SymbolKind } from '../../../../../domain/code/interfaces/index.js';
 import { buildConstant, isConstantDeclaration } from './constants.js';
@@ -197,18 +198,8 @@ export function getSymbolName(node: Parser.SyntaxNode, language: string): string
       if (idValue) return `${tagName}#${idValue}`;
       // Surface only custom/named elements (with hyphen — Web Components,
       // Angular components, Vue components) and known structural tags.
-      const STRUCTURAL = new Set([
-        'header',
-        'main',
-        'footer',
-        'nav',
-        'section',
-        'article',
-        'aside',
-        'form',
-        'router-outlet',
-      ]);
-      if (tagName.includes('-') || STRUCTURAL.has(tagName)) return `<${tagName}>`;
+
+      if (tagName.includes('-') || STRUCTURAL_NODE_TYPES.has(tagName)) return `<${tagName}>`;
       return null; // <div>, <span>, etc. without id — skip
     }
   }

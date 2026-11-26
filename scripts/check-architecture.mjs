@@ -46,6 +46,24 @@ for (const entry of paths) {
   if (!file.endsWith('.ts')) continue;
   const ast = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true);
   const classes = ast.statements.some(ts.isClassDeclaration);
+  function checkLocalConstants(node) {
+    if (
+      ts.isVariableStatement(node) &&
+      !ts.isSourceFile(node.parent) &&
+      node.declarationList.flags & ts.NodeFlags.Const
+    ) {
+      for (const d of node.declarationList.declarations) {
+        if (
+          ts.isIdentifier(d.name) &&
+          /^[A-Z][A-Z0-9_]+$/.test(d.name.text) &&
+          isConstantValue(d.initializer)
+        )
+          failures.push(file + ' declares a fixed local setting outside constants/: ' + d.name.text);
+      }
+    }
+    ts.forEachChild(node, checkLocalConstants);
+  }
+  if (!file.includes('/constants/')) checkLocalConstants(ast);
   for (const s of ast.statements) {
     if ((ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) && !file.includes('/interfaces/'))
       failures.push(file + ' declares ' + s.name.text + ' outside interfaces');

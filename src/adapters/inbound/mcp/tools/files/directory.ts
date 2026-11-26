@@ -1,3 +1,4 @@
+import { IGNORED_DIRECTORIES } from './constants/directory.js';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineTool } from '../../tool.js';
@@ -46,18 +47,6 @@ export const list_directory = defineTool({
  * fallback output.
  */
 export function listDirectoryFromDisk(rootPath: string, prefix: string, depth: number): string[] {
-  const IGNORE = new Set([
-    'node_modules',
-    '.git',
-    'dist',
-    'build',
-    'out',
-    '.next',
-    '.mcp-indexer',
-    '.cache',
-    '.turbo',
-    'coverage',
-  ]);
   const startAbs = prefix ? join(rootPath, prefix) : rootPath;
   let stat: { isDirectory(): boolean };
   try {
@@ -87,7 +76,7 @@ export function listDirectoryFromDisk(rootPath: string, prefix: string, depth: n
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       if (out.length >= 500) return;
-      if (IGNORE.has(entry.name)) continue;
+      if (IGNORED_DIRECTORIES.has(entry.name)) continue;
       if (entry.name.startsWith('.') && entry.name !== '.env.example') continue;
       const childRel = relDir ? `${relDir}/${entry.name}` : entry.name;
       const childAbs = join(absDir, entry.name);

@@ -1,3 +1,4 @@
+import { MAX_CALLERS_PER_NODE } from './constants/references.js';
 import { grepInFiles } from '../../../../outbound/filesystem/code-reader.js';
 import { defineTool } from '../../tool.js';
 import { scanDiskForGrep } from '../search.js';
@@ -163,7 +164,6 @@ export const trace_usage = defineTool({
     }
 
     const formatTree = (callers: typeof tree.callers, indent: string): string => {
-      const MAX_CALLERS_PER_NODE = 5;
       const shownCallers = callers.slice(0, MAX_CALLERS_PER_NODE);
       const isTruncated = callers.length > MAX_CALLERS_PER_NODE;
 

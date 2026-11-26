@@ -1,3 +1,4 @@
+import { AUTO_FULL_THRESHOLD, AUTO_FULL_BYTE_THRESHOLD, FILE_READ_BUDGET } from './constants/read.js';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -61,12 +62,11 @@ export const read_file = defineTool({
     const filePath = normalizeFilePath(args.file_path as string, project.root_path);
     const file = db.getFile(project.id, filePath);
     const abs = join(project.root_path, filePath);
-    const AUTO_FULL_THRESHOLD = 800;
+
     // Auto-full also requires the file to be small in BYTES — a short-in-lines
     // but huge-in-bytes file (minified/generated, long lines) would otherwise
     // claim "full file" and then get trimmed by the read budget. Kept under the
     // 22KB read budget so an auto-full is always returned whole.
-    const AUTO_FULL_BYTE_THRESHOLD = 20_000;
 
     // Symbol-targeted modes (shared by both DB-indexed and disk-fallback paths).
     // Loads full content once and extracts only the requested symbol body.
@@ -219,14 +219,14 @@ export const read_file = defineTool({
       // Enforce a char budget HERE so the header always reports the range we
       // actually return. Otherwise force=true builds a [lines 1-867] header and
       // the generic output cap byte-slices the body, leaving the header lying.
-      const BUDGET = 22_000;
+
       let kept = slice.lines;
       let effEnd = end;
       let budgetTrimmed = false;
       let acc = 0;
       for (let i = 0; i < slice.lines.length; i++) {
         const rendered = `${start + i}\t${slice.lines[i]}\n`.length;
-        if (acc + rendered > BUDGET && i > 0) {
+        if (acc + rendered > FILE_READ_BUDGET && i > 0) {
           kept = slice.lines.slice(0, i);
           effEnd = start + i - 1;
           budgetTrimmed = true;

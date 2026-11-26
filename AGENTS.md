@@ -20,7 +20,7 @@ Estas regras valem em todo o repositório, inclusive durante a reescrita de arqu
 
 - Declare constantes de módulo em `constants/` da área proprietária. Separe limites, padrões de configuração, expressões regulares, esquemas estáticos e referências fixas a dependências. Importe esses valores na classe ou no caso de uso que os consome.
 - Em `adapters/outbound/sources/`, a referência `robotsParser`, o identificador do coletor e os limites de coleta ficam em `constants/web-source.ts`. O contrato de leitura das regras fica em `interfaces/robots-policy.ts` e as operações de HTTP em `utils/web-source.ts`.
-- Use variáveis locais para valores calculados em cada chamada. Mantenha sessões, conexões e registros de handlers junto ao componente que gerencia seu ciclo de vida.
+- Leve para `constants/` também os limites fixos declarados dentro de métodos. Use variáveis locais para valores calculados em cada chamada. Mantenha sessões, conexões e registros de handlers junto ao componente que gerencia seu ciclo de vida.
 
 ## Tamanho e manutenção
 

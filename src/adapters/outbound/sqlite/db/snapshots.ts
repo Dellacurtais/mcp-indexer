@@ -1,3 +1,4 @@
+import { HALF_LIFE_MS } from './constants/snapshots.js';
 import type {
   ContextSnapshot,
   SnapshotCategory,
@@ -285,7 +286,7 @@ export function listMemoryIndex(db: DB, projectId: number, limit = 12): MemoryIn
     excerpt: string | null;
   }>;
   const now = Date.now();
-  const HALF_LIFE_MS = 30 * 24 * 60 * 60 * 1000; // same half-life as the retriever
+  // same half-life as the retriever
   const scored = rows.map((r) => {
     const ts = Date.parse(`${(r.last_accessed_at ?? r.created_at).replace(' ', 'T')}Z`);
     const age = Number.isNaN(ts) ? HALF_LIFE_MS : Math.max(0, now - ts);
