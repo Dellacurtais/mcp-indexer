@@ -31,7 +31,7 @@
     "check:architecture": "node scripts/check-architecture.mjs"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.2.0",
+    "@huggingface/transformers": "4.2.0",
     "@modelcontextprotocol/sdk": "^1.12.1",
     "better-sqlite3": "^11.8.1",
     "cheerio": "1.2.0",
