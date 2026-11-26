@@ -150,6 +150,7 @@ test(
     );
     writePdf(join(w.docs, 'sample.pdf'));
     const dash = buildDashboardApp();
+    t.after(() => dash.close());
     const route = async (path, body) => {
       const r = await dash.request(
         '/api/docs' + path,
@@ -225,6 +226,10 @@ test(
       });
       assert.equal(hit.anchor, 'cache');
       assert.match((await route('/manual/read/' + hit.id)).content, /restoreCache/);
+      await route('/source', { name: 'separate', source: w.other });
+      const forbidden = await dash.request('/api/docs/separate/read/' + hit.id);
+      assert.equal(forbidden.status, 400);
+      assert.deepEqual(await forbidden.json(), { error: 'Passage unavailable in this scope' });
       assert.match((await search(allowed, 'UniqueClock')).hits[0].uri, /example.html/);
       assert.equal((await search(allowed, 'PDFfolio')).hits[0].page, 1);
       assert.equal((await search(allowed, 'Webtopic')).hits[0].anchor, 'web-anchor');

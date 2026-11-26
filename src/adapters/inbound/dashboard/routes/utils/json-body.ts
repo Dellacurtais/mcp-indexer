@@ -1,8 +1,11 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import type { ZodType } from 'zod';
+import type { output, ZodTypeAny } from 'zod';
 
-export async function jsonBody<T>(request: Context, schema: ZodType<T>): Promise<T> {
+export async function jsonBody<Schema extends ZodTypeAny>(
+  request: Context,
+  schema: Schema,
+): Promise<output<Schema>> {
   const text = await request.req.text();
   let value: unknown = {};
   if (text.trim()) {

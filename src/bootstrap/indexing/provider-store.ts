@@ -1,12 +1,8 @@
+import type { CodeIndexDB } from '../../adapters/outbound/sqlite/db.js';
 import { ProviderStore } from '../../adapters/outbound/sqlite/provider-store.js';
 
-/**
- * Single entry point for building a ProviderStore with legacy .env
- * migration applied. Centralized here so apps (http-api, mcp-server,
- * cli) don't each repeat `new ProviderStore(dbPath); seedFromEnvIfEmpty()`.
- */
-export function createAndSeedProviderStore(dbPath: string): ProviderStore {
-  const store = new ProviderStore(dbPath);
+export function createAndSeedProviderStore(db: CodeIndexDB): ProviderStore {
+  const store = new ProviderStore(db.raw());
   store.seedFromEnvIfEmpty();
   return store;
 }

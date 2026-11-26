@@ -1,5 +1,5 @@
-import fs from 'node:fs';
-import os from 'node:os';
+import { LocalProjectDirectory } from '../adapters/outbound/filesystem/local-project-directory.js';
+import { SqliteProjectRepository } from '../adapters/outbound/sqlite/project-repository.js';
 import path from 'node:path';
 import type { ToolContext } from '../adapters/inbound/mcp/interfaces/context.js';
 import { loadConfig, type IndexerConfig } from '../adapters/outbound/config/config.js';
@@ -7,7 +7,7 @@ import { FileWatcherService } from '../adapters/outbound/filesystem/watcher.js';
 import { CodeIndexDB } from '../adapters/outbound/sqlite/db.js';
 import { CodeRuntime } from './code-runtime.js';
 import { createAndSeedProviderStore } from './indexing/provider-store.js';
-import type { OpenedProject } from './interfaces/workspace.js';
+import type { OpenedProject, ProjectOpenOptions } from './interfaces/workspace.js';
 import { seedLocalDefaults } from './seed.js';
 
 export function log(msg: string): void {
@@ -36,18 +36,7 @@ export function scrubError(msg: string): string {
 
 /** Resolve and validate a project root — refuse home / drive-root / missing. */
 export function resolveRoot(rootArg: string): string {
-  const root = path.resolve(rootArg);
-  const home = path.resolve(os.homedir());
-  const driveRoot = path.resolve(path.parse(root).root || '/');
-  if (root === home) {
-    throw new Error(`refusing to use your home directory (${root}) — pass an explicit project path`);
-  }
-  if (root === driveRoot) {
-    throw new Error(`refusing to use a filesystem root (${root}) — pass an explicit project path`);
-  }
-  if (!fs.existsSync(root)) throw new Error(`path does not exist: ${root}`);
-  if (!fs.statSync(root).isDirectory()) throw new Error(`not a directory: ${root}`);
-  return root;
+  return new LocalProjectDirectory().resolve(rootArg).root;
 }
 
 /** Open just the index DB (no seed / no search bundle) — for read-only status/list. */
@@ -57,24 +46,32 @@ export function openDb(): { config: IndexerConfig; db: CodeIndexDB } {
 }
 
 /** Open the DB, register the project, seed offline defaults, build the search bundle. */
-export function openProject(root: string, opts: { noEmbeddings?: boolean }): OpenedProject {
+export function openProject(root: string, opts: ProjectOpenOptions): OpenedProject {
   const config = loadConfig();
   const db = new CodeIndexDB(config.dbPath);
-  const project = db.getProjectByPath(root) ?? db.createProject(path.basename(root), root);
-  const providerStore = createAndSeedProviderStore(config.dbPath);
-  const embeddingsOn = !opts.noEmbeddings;
-  if (embeddingsOn) seedLocalDefaults(db);
-  const runtime = new CodeRuntime(db, providerStore, embeddingsOn);
-  const ctx: ToolContext = {
-    config,
-    db,
-    providerStore,
-    runtime,
-    projectId: project.id,
-    embeddingsOn,
-    hybridSearch: runtime.search,
-  };
-  return { db, project: { id: project.id, name: project.name }, ctx, embeddingsOn };
+  try {
+    const { project } = new SqliteProjectRepository((work) => work(db)).register({
+      root,
+      name: path.basename(root),
+    });
+    const providerStore = createAndSeedProviderStore(db);
+    const embeddingsOn = !opts.noEmbeddings;
+    if (embeddingsOn) seedLocalDefaults(db);
+    const runtime = new CodeRuntime(db, providerStore, embeddingsOn, opts.models);
+    const ctx: ToolContext = {
+      config,
+      db,
+      providerStore,
+      runtime,
+      projectId: project.id,
+      embeddingsOn,
+      hybridSearch: runtime.search,
+    };
+    return { db, project: { id: project.id, name: project.name }, ctx, embeddingsOn };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 /**

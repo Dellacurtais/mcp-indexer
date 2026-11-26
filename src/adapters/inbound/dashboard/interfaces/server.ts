@@ -1,3 +1,7 @@
+import type { Hono } from 'hono';
+
+export type DashboardApplication = Hono & Pick<DashboardServer, 'close'>;
+
 export interface DashboardServer {
   url: string;
   port: number;

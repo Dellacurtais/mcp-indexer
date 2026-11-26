@@ -3,35 +3,41 @@ import { Hono } from 'hono';
 import { once } from 'node:events';
 import { DEFAULT_DASHBOARD_PORT, DASHBOARD_HOST } from './constants/server.js';
 import { DashboardAssets } from './dashboard-assets.js';
-import { documentRoutes } from './document-routes.js';
-import type { DashboardServer, DashboardServerOptions } from './interfaces/server.js';
+import { documentRoutes } from './routes/documentation.js';
+import { createDashboardServices } from '../../../bootstrap/dashboard-services.js';
+import type { DashboardServices } from './routes/interfaces/dashboard-services.js';
+import type { DashboardApplication, DashboardServer, DashboardServerOptions } from './interfaces/server.js';
 import { createProviderServices } from '../../../bootstrap/provider-services.js';
 import type { DashboardProviders } from './routes/interfaces/provider-services.js';
 import { configRoutes } from './routes/config.js';
 import { copilotRoutes } from './routes/copilot.js';
-import { exploreApp } from './routes/explore.js';
-import { CliIndexProcess } from './indexing/cli-index-process.js';
-import { ProjectIndexRuns } from './indexing/project-index-runs.js';
+import { exploreRoutes } from './routes/explore.js';
+import { indexingRoutes } from './routes/indexing.js';
 import { projectRoutes } from './routes/projects.js';
-import { searchApp } from './routes/search.js';
+import { searchRoutes } from './routes/search.js';
 
-export function buildDashboardApp(providers: DashboardProviders = createProviderServices()): Hono {
+export function buildDashboardApp(
+  providers: DashboardProviders = createProviderServices(),
+  services: DashboardServices = createDashboardServices(),
+): DashboardApplication {
   const app = new Hono();
-  app.route('/api/docs', documentRoutes);
-  app.route('/api/projects', projectRoutes(new ProjectIndexRuns(new CliIndexProcess())));
+  app.route('/api/docs', documentRoutes(services.collections));
+  app.route('/api/projects', projectRoutes(services.projects));
+  app.route('/api/projects', indexingRoutes(services.indexing));
   app.route('/api', configRoutes(providers.settings, providers.bedrock));
-  app.route('/api', searchApp);
+  app.route('/api', searchRoutes(services.search));
   app.route('/api', copilotRoutes(providers.login, providers.account));
-  app.route('/api', exploreApp);
+  app.route('/api', exploreRoutes(services.explorer));
 
   const assets = new DashboardAssets();
   app.get('*', (context) => assets.respond(context.req.path));
-  return app;
+  return Object.assign(app, { close: () => services.close?.() ?? Promise.resolve() });
 }
 
 export async function startDashboardServer(opts: DashboardServerOptions = {}): Promise<DashboardServer> {
+  const application = buildDashboardApp();
   const server = serve({
-    fetch: buildDashboardApp().fetch,
+    fetch: application.fetch,
     hostname: DASHBOARD_HOST,
     port: opts.port ?? DEFAULT_DASHBOARD_PORT,
   });
@@ -43,8 +49,15 @@ export async function startDashboardServer(opts: DashboardServerOptions = {}): P
   return {
     url,
     port: address.port,
-    close: () =>
-      new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
+    close: async () => {
+      try {
+        await new Promise<void>((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve())),
+        );
+      } finally {
+        await application.close();
+      }
+    },
   };
 }
 export type { DashboardServerOptions } from './interfaces/server.js';

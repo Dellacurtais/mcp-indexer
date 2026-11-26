@@ -1,4 +1,4 @@
-import type { ProgressEvent as IndexEvent } from '../../indexing/interfaces/progress-event.js';
+import type { ProgressEvent as IndexEvent } from '../../routes/interfaces/indexing.js';
 import { byId, errorMessage } from '../utils/dom.js';
 import type { IndexProgressView } from './interfaces/index-progress.js';
 import type { ProjectsApi } from './projects-api.js';

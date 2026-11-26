@@ -2,12 +2,13 @@ import type {
   Collection,
   DocHit,
   DocSearchResult,
-} from '../../../../../domain/documentation/interfaces/model.js';
+  CollectionStatus,
+  PassagePage,
+} from '../../routes/interfaces/documentation.js';
 import type { DashboardClient } from '../http/dashboard-client.js';
 import type { DashboardPanel } from '../interfaces/dashboard-panel.js';
 import { bindAction, byId, errorMessage, feedback, node, valueOf } from '../utils/dom.js';
 import { DOCUMENTATION_API } from './constants/documentation.js';
-import type { CollectionStatus, PassagePage } from './interfaces/collection.js';
 
 export class DocumentationPanel implements DashboardPanel {
   private readonly select = byId<HTMLSelectElement>('doc-collection');

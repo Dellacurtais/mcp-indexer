@@ -91,29 +91,48 @@ for (const entry of paths) {
           failures.push(file + ' declares a module constant outside constants/: ' + name);
       }
     }
-    if (!(ts.isImportDeclaration(s) || ts.isExportDeclaration(s)) || !s.moduleSpecifier) continue;
-    const spec = s.moduleSpecifier.text;
-    const providerRoute = /^src\/adapters\/inbound\/dashboard\/routes\/(config|copilot)\.ts$/.test(file);
+  }
+  function checkDependency(spec, typeOnly) {
+    const dashboardRoute = file.startsWith('src/adapters/inbound/dashboard/routes/');
     if (
-      providerRoute &&
-      /^(?:@aws-sdk\/|better-sqlite3\b|dotenv\b|proper-lockfile\b|node:(?:fs|sqlite)\b)/.test(spec)
+      (dashboardRoute || file.startsWith('src/application/') || file.startsWith('src/domain/')) &&
+      /^(?:@aws-sdk\/|better-sqlite3\b|dotenv\b|proper-lockfile\b|node:(?:fs|sqlite|child_process)\b)/.test(
+        spec,
+      )
     )
       failures.push(file + ' imports infrastructure directly: ' + spec);
-    if (!spec.startsWith('.')) continue;
+    if (!spec.startsWith('.')) return;
     const dest = relative(process.cwd(), resolve(dirname(file), spec)).replaceAll('\\', '/');
     if (
-      providerRoute &&
+      dashboardRoute &&
       (dest.startsWith('src/adapters/outbound/') ||
         dest.startsWith('src/bootstrap/') ||
         (dest.startsWith('src/application/') &&
-          !(dest.startsWith('src/application/ports/interfaces/') && s.importClause?.isTypeOnly)))
+          !(dest.startsWith('src/application/ports/interfaces/') && typeOnly)))
     )
-      failures.push(file + ' bypasses a provider application port: ' + dest);
+      failures.push(file + ' bypasses a dashboard application port: ' + dest);
     if (file.startsWith('src/domain/') && !dest.startsWith('src/domain/'))
       failures.push(file + ' imports ' + dest);
     if (file.startsWith('src/application/') && !/^src\/(application|domain)\//.test(dest))
       failures.push(file + ' imports ' + dest);
   }
+  function checkImports(node) {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
+      checkDependency(
+        node.moduleSpecifier.text,
+        ts.isExportDeclaration(node) ? node.isTypeOnly : node.importClause?.isTypeOnly,
+      );
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      checkDependency(node.arguments[0].text, false);
+    }
+    ts.forEachChild(node, checkImports);
+  }
+  checkImports(ast);
 }
 if (failures.length) {
   console.error(failures.join('\n'));

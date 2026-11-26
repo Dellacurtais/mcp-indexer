@@ -7,14 +7,15 @@ import type { ProviderStore } from '../adapters/outbound/sqlite/provider-store.j
 import { createVectorStore } from '../adapters/outbound/vector-stores/factory.js';
 import { IndexCode } from '../application/code/index-code.js';
 import { SearchCode } from '../application/code/search-code.js';
+import type { ModelPort } from '../application/ports/interfaces/semantic-index.js';
 import { RagRuntime } from './rag.js';
 
 export class CodeRuntime {
   readonly rag: RagRuntime;
   readonly search: SearchCode;
   readonly index: IndexCode['execute'];
-  constructor(db: CodeIndexDB, providers: ProviderStore, embeddingsEnabled = true) {
-    this.rag = new RagRuntime(db);
+  constructor(db: CodeIndexDB, providers: ProviderStore, embeddingsEnabled = true, models?: ModelPort) {
+    this.rag = new RagRuntime(db, models);
     let legacyEmbedding: ReturnType<typeof createEmbeddingService> | undefined;
     let legacyVectors: ReturnType<typeof createVectorStore> | undefined;
     const catalog = new CodeCatalog(

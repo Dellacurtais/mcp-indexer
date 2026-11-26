@@ -8,12 +8,14 @@ import type { EmbeddingResponse, RerankingResponse } from './interfaces/remote-i
 import { LocalReranker } from './providers/local-reranker.js';
 import { resolveModelCacheDir } from './providers/model-cache.js';
 
-import { extractors, rankers } from './utils/profile-models.js';
+import { sharedModelCache } from './utils/profile-models.js';
 
 export class ProfileModels implements ModelPort {
+  constructor(private readonly cache = sharedModelCache) {}
+
   private local(profile: SemanticProfile): Promise<Extractor> {
     const key = vectorSpace(profile);
-    let pending = extractors.get(key);
+    let pending = this.cache.extractors.get(key);
     if (!pending) {
       pending = (async () => {
         const { pipeline } = await import('@huggingface/transformers');
@@ -32,8 +34,10 @@ export class ProfileModels implements ModelPort {
         };
         return (await pipeline('feature-extraction', path, opts)) as unknown as Extractor;
       })();
-      extractors.set(key, pending);
-      pending.catch(() => extractors.delete(key));
+      this.cache.extractors.set(key, pending);
+      pending.catch(() => {
+        if (this.cache.extractors.get(key) === pending) this.cache.extractors.delete(key);
+      });
     }
     return pending;
   }
@@ -84,10 +88,10 @@ export class ProfileModels implements ModelPort {
       });
       return body.results.map((r: { index: number }) => candidates[r.index]?.id).filter(Boolean);
     }
-    let ranker = rankers.get(profile.reranker);
+    let ranker = this.cache.rankers.get(profile.reranker);
     if (!ranker) {
       ranker = new LocalReranker({ model: profile.reranker });
-      rankers.set(profile.reranker, ranker);
+      this.cache.rankers.set(profile.reranker, ranker);
     }
     return (
       await ranker.rerank(

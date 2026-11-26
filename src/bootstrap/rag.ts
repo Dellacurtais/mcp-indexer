@@ -1,3 +1,4 @@
+import type { ModelPort } from '../application/ports/interfaces/semantic-index.js';
 import { ProfileModels } from '../adapters/outbound/models/profile-models.js';
 import { LocalSourceReader } from '../adapters/outbound/sources/local-source.js';
 import { WebSourceReader } from '../adapters/outbound/sources/web-source.js';
@@ -17,9 +18,9 @@ export class RagRuntime {
   readonly semantic: SemanticIndex;
   readonly ingest: IndexCollection;
   readonly query: QueryCollection;
-  constructor(db: CodeIndexDB) {
+  constructor(db: CodeIndexDB, models: ModelPort = new ProfileModels()) {
     this.documents = new SqliteDocumentRepository(db.raw());
-    this.semantic = new SemanticIndex(new SqliteGenerationStore(db.raw()), new ProfileModels());
+    this.semantic = new SemanticIndex(new SqliteGenerationStore(db.raw()), models);
     this.ingest = new IndexCollection(
       this.documents,
       new LocalSourceReader(),
