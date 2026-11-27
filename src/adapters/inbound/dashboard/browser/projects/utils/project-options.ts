@@ -7,6 +7,6 @@ export function fillProjectOptions(
 ): void {
   const previous = select.value;
   const options = projects.map((project) => new Option(project.name, String(project[key])));
-  select.replaceChildren(...(options.length ? options : [new Option('nenhum projeto', '')]));
+  select.replaceChildren(...(options.length ? options : [new Option('Nenhum projeto cadastrado', '')]));
   if (options.some((option) => option.value === previous)) select.value = previous;
 }

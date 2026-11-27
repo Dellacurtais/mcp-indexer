@@ -5,6 +5,7 @@ import type {
   SearchMode,
   SearchType,
 } from '../../../domain/code/interfaces/index.js';
+import type { MatchedSymbolBody } from './matched-symbol-body.js';
 import type { IndexItem, Neighbor, VectorKind } from '../../../domain/retrieval/profiles.js';
 export interface CodeOptions {
   mode?: SearchMode;
@@ -25,6 +26,7 @@ export interface CodeCorpus {
     limit: number,
     options: CodeOptions,
   ): HybridSearchResult[];
+  matchedBodies(id: number, matches: MatchedSymbolBody[]): Promise<Map<number, string>>;
   hydrate(id: number, entity: string): DBFile | DBSymbol | undefined;
   graph(id: number, primary: HybridSearchResult[], type: SearchType): HybridSearchResult[];
   items(id: number, root: string): Promise<IndexItem[]>;
@@ -46,6 +48,7 @@ export interface SearchDiagnostics {
   contentCount?: number;
   recentFilesCount?: number;
   rerankError?: string;
+  rerankBodyCount?: number;
   expansionError?: string;
 }
 export interface QueryExpander {

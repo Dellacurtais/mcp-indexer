@@ -113,4 +113,6 @@ Para outro provedor, use `remote --base-url <url>`. A base recebe os sufixos `/e
 
 `code-context ui` abre o painel em loopback. Na aba **Documentação**, cadastre a fonte, selecione a coleção, indexe e consulte a cobertura. Uma pesquisa exibe a seção e a fonte. Clique no resultado para ler a passagem integral. `code-context docs status <coleção>` mostra também as fontes com erro. Para recuperar de uma desconexão, restabeleça o caminho ou site e execute novamente `docs index`.
 
+Na busca híbrida de código, o reranker recebe o caminho dos arquivos e a assinatura e o comentário dos símbolos. Quando o índice encontra um vetor de corpo, o adaptador reconstrói a janela correspondente do projeto e verifica o hash do arquivo e o hash da entrada indexada antes de acrescentá-la. Símbolos sem janela verificável usam a assinatura e o comentário. O diagnóstico `rerankBodyCount` informa quantos candidatos receberam a janela. Com reranker remoto, esses trechos integram a requisição ao provedor configurado.
+
 A comparação no código do mcp-indexer e no manual do CodeStudio registra E5, Granite e Nemotron 3.5 com e sem reranker remoto. A avaliação inicial da arquitetura mede também o tempo até uma edição aparecer. [Resultados e condições de medição](avaliacao.md)

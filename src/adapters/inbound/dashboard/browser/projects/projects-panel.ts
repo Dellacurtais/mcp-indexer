@@ -1,4 +1,5 @@
 import type { DashboardPanel } from '../interfaces/dashboard-panel.js';
+import { bindForm } from '../utils/form.js';
 import { bindAction, byId, errorMessage, node } from '../utils/dom.js';
 import type { ProjectSummary } from '../../routes/interfaces/projects.js';
 import { ProjectIndexMonitor } from './project-index-monitor.js';
@@ -18,13 +19,20 @@ export class ProjectsPanel implements DashboardPanel {
       projects,
       () => void this.activate().catch((e) => this.showError(e)),
     );
-    byId('btn-add-project').addEventListener('click', () => {
+    const toggle = byId('btn-add-project');
+    toggle.addEventListener('click', () => {
       this.form.classList.toggle('hidden');
+      toggle.setAttribute('aria-expanded', String(!this.form.classList.contains('hidden')));
       this.addError.classList.add('hidden');
       if (!this.form.classList.contains('hidden')) this.path.focus();
     });
-    byId('btn-cancel-add').addEventListener('click', () => this.form.classList.add('hidden'));
-    bindAction(
+    byId('btn-cancel-add').addEventListener('click', () => {
+      this.form.classList.add('hidden');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.focus();
+    });
+    bindForm(
+      byId('add-project-form'),
       byId('btn-confirm-add'),
       () => this.add(),
       (error) => {
@@ -40,26 +48,46 @@ export class ProjectsPanel implements DashboardPanel {
     try {
       const projects = await this.projects.list();
       if (revision !== this.revision) return;
+      byId('project-count').textContent = projects.length.toLocaleString('pt-BR');
+      byId('project-files').textContent = projects
+        .reduce((sum, project) => sum + project.file_count, 0)
+        .toLocaleString('pt-BR');
+      byId('project-symbols').textContent = projects
+        .reduce((sum, project) => sum + project.symbol_count, 0)
+        .toLocaleString('pt-BR');
       this.list.replaceChildren(
-        ...(projects.length
-          ? projects.map((project) => this.row(project))
-          : [node('p', 'muted', 'Nenhum projeto indexado ainda. Clique em “Adicionar pasta”.')]),
+        ...(projects.length ? projects.map((project) => this.row(project)) : [this.emptyProjects()]),
       );
     } catch (error) {
       if (revision === this.revision) this.showError(error);
     }
   }
 
+  private emptyProjects(): HTMLElement {
+    const state = node('div', 'empty-library');
+    const icon = node('span', 'project-placeholder');
+    icon.append(node('span', 'icon i-folder'));
+    icon.setAttribute('aria-hidden', 'true');
+    state.append(
+      icon,
+      node('h3', '', 'Nenhum repositório cadastrado'),
+      node('p', '', 'Adicione uma pasta para começar a indexar arquivos e símbolos.'),
+    );
+    return state;
+  }
+
   showError(error: unknown): void {
+    for (const id of ['project-count', 'project-files', 'project-symbols']) byId(id).textContent = '—';
     this.list.replaceChildren(node('p', 'error', 'Erro: ' + errorMessage(error)));
   }
 
   private async add(): Promise<void> {
     this.addError.classList.add('hidden');
-    if (!this.path.value.trim()) return;
+    if (!this.path.value.trim()) throw Error('Informe a pasta do projeto.');
     await this.projects.register(this.path.value.trim());
     this.path.value = '';
     this.form.classList.add('hidden');
+    byId('btn-add-project').setAttribute('aria-expanded', 'false');
     await this.activate();
   }
 
@@ -70,7 +98,7 @@ export class ProjectsPanel implements DashboardPanel {
     const stats = node('div', 'stats', projectSummary(project));
     meta.append(node('div', 'name', project.name), node('div', 'path', project.root_path), stats);
     const buttons = node('div', 'row');
-    const status = node('button', 'ghost btn-status', 'status');
+    const status = node('button', 'ghost btn-status', 'Ver cobertura');
     const index = node('button', 'primary btn-index', 'Indexar');
     bindAction(
       status,
@@ -83,7 +111,10 @@ export class ProjectsPanel implements DashboardPanel {
     );
     index.addEventListener('click', () => void this.index.open(project.id));
     buttons.append(status, index);
-    row.append(meta, buttons);
+    const icon = node('span', 'project-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.append(node('span', 'icon i-folder'));
+    row.append(icon, meta, buttons);
     return row;
   }
 }

@@ -16,5 +16,6 @@ export interface VectorCount {
   n: number;
 }
 export interface DistanceRow extends Pick<Neighbor, 'entity' | 'kind' | 'hash'> {
+  itemKey: string;
   distance: number;
 }

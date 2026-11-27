@@ -5,12 +5,25 @@ import type {
 } from '../../../routes/interfaces/projects.js';
 
 export function projectSummary(project: ProjectSummary): string {
-  const indexed = project.last_indexed
-    ? 'indexado ' + project.last_indexed
-    : project.file_count
-      ? 'estrutura indexada'
-      : 'não indexado';
-  return [project.file_count + ' arquivos', project.symbol_count + ' símbolos', indexed].join(' · ');
+  const counts = formatCounts(project.file_count, project.symbol_count);
+  if (!project.last_indexed)
+    return counts + (project.file_count ? ' · Estrutura indexada' : ' · Aguardando indexação');
+  const updated = new Date(project.last_indexed);
+  return (
+    counts +
+    ' · Atualizado em ' +
+    (Number.isNaN(updated.getTime()) ? project.last_indexed : updated.toLocaleDateString('pt-BR'))
+  );
+}
+
+function formatCounts(files: number, symbols: number): string {
+  return (
+    files.toLocaleString('pt-BR') +
+    (files === 1 ? ' arquivo' : ' arquivos') +
+    ' · ' +
+    symbols.toLocaleString('pt-BR') +
+    (symbols === 1 ? ' símbolo' : ' símbolos')
+  );
 }
 
 function percent(coverage: EmbeddingCoverage): string {
@@ -18,7 +31,14 @@ function percent(coverage: EmbeddingCoverage): string {
 }
 
 export function projectCoverage({ stats, coverage, cost }: ProjectStatus): string {
-  const counts = stats.file_count + ' arquivos · ' + stats.symbol_count + ' símbolos';
-  const vectors = ' · vetores: arq ' + percent(coverage.files) + ' / simb ' + percent(coverage.symbols);
-  return counts + vectors + (cost.total_usd > 0 ? ' · $' + cost.total_usd.toFixed(4) + ' gasto' : '');
+  const vectors =
+    ' · Cobertura vetorial de arquivos ' +
+    percent(coverage.files) +
+    ' e de símbolos ' +
+    percent(coverage.symbols);
+  return (
+    formatCounts(stats.file_count, stats.symbol_count) +
+    vectors +
+    (cost.total_usd > 0 ? ' · US$ ' + cost.total_usd.toFixed(4) : '')
+  );
 }

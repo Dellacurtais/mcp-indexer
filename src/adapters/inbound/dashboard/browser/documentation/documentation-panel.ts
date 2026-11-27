@@ -7,7 +7,10 @@ import type {
 } from '../../routes/interfaces/documentation.js';
 import type { DashboardClient } from '../http/dashboard-client.js';
 import type { DashboardPanel } from '../interfaces/dashboard-panel.js';
-import { bindAction, byId, errorMessage, feedback, node, valueOf } from '../utils/dom.js';
+import { bindAction, byId, errorMessage, feedback, valueOf } from '../utils/dom.js';
+import { bindForm } from '../utils/form.js';
+import { SourceForm } from './source-form.js';
+import { collectionCoverage, emptyCollection, passageButton } from './utils/collection-view.js';
 import { DOCUMENTATION_API } from './constants/documentation.js';
 
 export class DocumentationPanel implements DashboardPanel {
@@ -20,11 +23,23 @@ export class DocumentationPanel implements DashboardPanel {
   private previewRevision = 0;
 
   constructor(private readonly http: DashboardClient) {
-    this.on('doc-add', () => this.addSource());
+    new SourceForm(
+      async (registration) => {
+        await this.http.post(DOCUMENTATION_API + '/source', registration);
+        await this.list(registration.name);
+        feedback(this.status, 'Fonte cadastrada.', 'success');
+      },
+      (error) => this.showError(error),
+    );
     this.on('doc-link', () => this.link(true));
     this.on('doc-unlink', () => this.link(false));
     this.on('doc-index', () => this.index());
-    this.on('doc-find', () => this.search());
+    bindForm(
+      byId('doc-query-form'),
+      byId('doc-find'),
+      () => this.search(),
+      (error) => this.showError(error),
+    );
     this.select.addEventListener('change', () => {
       this.listRevision++;
       void this.describe().catch((error) => this.showError(error));
@@ -52,6 +67,8 @@ export class DocumentationPanel implements DashboardPanel {
     const revision = ++this.listRevision;
     const items = await this.http.get<Collection[]>(DOCUMENTATION_API);
     if (revision !== this.listRevision) return;
+    byId('collection-count').textContent = String(items.length);
+    byId('collection-names').replaceChildren(...items.map(({ name }) => new Option(name, name)));
     this.select.replaceChildren(...items.map(({ name }) => new Option(name, name)));
     if (items.some(({ name }) => name === selected)) this.select.value = selected;
     await this.describe();
@@ -63,9 +80,12 @@ export class DocumentationPanel implements DashboardPanel {
     this.hits.replaceChildren();
     this.content.textContent = '';
     feedback(this.status, '');
+    byId('doc-reading').classList.add('hidden');
+    for (const id of ['collection-picker', 'doc-actions', 'doc-query-panel'])
+      byId(id).classList.toggle('hidden', !this.select.value);
     const coverage = byId('doc-coverage');
     if (!this.select.value) {
-      coverage.textContent = 'Cadastre a primeira fonte para criar uma coleção.';
+      coverage.replaceChildren(emptyCollection());
       return false;
     }
     coverage.textContent = 'Carregando…';
@@ -74,31 +94,15 @@ export class DocumentationPanel implements DashboardPanel {
       return undefined;
     });
     if (!result || selection !== this.selection) return false;
-    coverage.textContent = [
-      result.passages +
-        ' passagens · ' +
-        (result.active?.expected ?? 0) +
-        ' vetores · ' +
-        result.profile.model,
-      ...result.sources.map((source) => source.uri + (source.error ? ' — ' + source.error : '')),
-    ].join('\n');
+    coverage.replaceChildren(collectionCoverage(result));
     return true;
-  }
-
-  private async addSource(): Promise<void> {
-    const name = valueOf('doc-name');
-    await this.http.post(DOCUMENTATION_API + '/source', {
-      name,
-      source: valueOf('doc-source'),
-      depth: Number(valueOf('doc-depth')),
-      pages: Number(valueOf('doc-pages')),
-    });
-    await this.list(name);
   }
 
   private async link(enabled: boolean): Promise<void> {
     const selection = this.selection;
-    await this.http.post(this.collectionUrl + '/link', { project: valueOf('doc-project'), enabled });
+    const project = valueOf('doc-project');
+    if (!project) throw Error('Informe a pasta do projeto.');
+    await this.http.post(this.collectionUrl + '/link', { project, enabled });
     if (selection === this.selection)
       feedback(this.status, enabled ? 'Projeto vinculado.' : 'Vínculo removido.');
   }
@@ -124,14 +128,15 @@ export class DocumentationPanel implements DashboardPanel {
     this.previewRevision++;
     this.content.textContent = '';
     this.hits.replaceChildren();
+    byId('doc-reading').classList.add('hidden');
     for (const hit of result.hits) {
-      const button = node(
-        'button',
-        'ghost',
-        hit.heading + ' · ' + hit.uri + (hit.page ? ' · p. ' + hit.page : ''),
-      );
-      button.addEventListener('click', () => void this.preview(hit).catch((error) => this.showError(error)));
-      this.hits.append(button, node('p', '', hit.snippet));
+      const button = passageButton(hit);
+      button.addEventListener('click', () => {
+        for (const candidate of this.hits.querySelectorAll('button'))
+          candidate.setAttribute('aria-pressed', String(candidate === button));
+        void this.preview(hit).catch((error) => this.showError(error));
+      });
+      this.hits.append(button);
     }
     feedback(this.status, result.diagnostics.degraded.join('\n') || result.hits.length + ' resultados.');
   }
@@ -148,5 +153,7 @@ export class DocumentationPanel implements DashboardPanel {
       offset = page.next_offset;
     } while (offset !== null);
     this.content.textContent = pages.join('');
+    byId('doc-reading').classList.remove('hidden');
+    byId('doc-preview-title').textContent = hit.heading || hit.title;
   }
 }

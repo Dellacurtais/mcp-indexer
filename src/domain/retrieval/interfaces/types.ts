@@ -27,6 +27,7 @@ export interface IndexItem {
 }
 
 export interface Neighbor {
+  itemKey?: string;
   entity: string;
   kind: VectorKind;
   hash: string;

@@ -16,6 +16,8 @@ node dist/cli/index.js ui
 
 O comando abre o painel em `http://127.0.0.1:7333` por padrão. Se essa porta estiver ocupada, use `node dist/cli/index.js ui --port 7334`. Abra **Projetos** para cadastrar um repositório ou **Documentação** para adicionar um manual. Mantenha o processo em execução enquanto usar o painel.
 
+Em **Documentação**, escolha **Arquivo ou pasta** para material local ou **Site** para definir a profundidade e o limite de páginas. Selecione uma coleção para indexar, vincular a um projeto ou ler as passagens encontradas. Pressione `/` fora de um campo para ir à busca de código. No celular, as cinco áreas ficam na barra inferior.
+
 ## Pesquisar no repositório e no manual
 
 Em outro terminal na raiz do clone, indexe o código e a coleção `docs/rag`. O E5 local pode baixar os pesos na primeira execução.
@@ -58,6 +60,8 @@ Na avaliação de 26 de novembro de 2026, os modelos responderam às mesmas 24 p
 | Nemotron 3.5 com reranker NVIDIA | 19/24 | **20/20** |
 
 As metas eram 22/24 em código e 16/20 em documentação. A busca puramente vetorial do Nemotron recuperou 23/24 arquivos de código. O experimento de código usou 5.815 dos 6.961 vetores, após 28 lotes receberem HTTP 422. Os 24 arquivos esperados tinham ao menos um vetor. A documentação teve cobertura integral e, com reranking, a seção correta passou de 17 para 20 primeiros lugares. [Avaliação e posições por pergunta](docs/rag/avaliacao.md#benchmark-de-modelos-no-mcp-indexer)
+
+Em 27 de novembro, o reranker recebeu também o trecho do corpo que correspondeu à consulta. No mesmo índice e com os mesmos candidatos, o híbrido recuperou **24/24 arquivos no top 10**, com 17 em primeiro lugar. [Resultados da rodada de código](docs/rag/avaliacao.md#reranker-de-código-com-o-trecho-correspondente)
 
 O perfil padrão usa E5 local com reranking desligado. O projeto e a coleção podem escolher Granite, OpenRouter ou outro serviço HTTP compatível. [Perfis semânticos](#perfis-semânticos-e-reranking) · [Arquitetura](docs/rag/README.md) · [Regras de engenharia](AGENTS.md)
 
@@ -121,7 +125,7 @@ camadas verificados por LLM.
 ## Instalação e build
 
 ```bash
-git clone --branch codex/rag-codigo-documentacao https://github.com/Dellacurtais/mcp-indexer.git
+git clone --branch feature/rag-update https://github.com/Dellacurtais/mcp-indexer.git
 cd mcp-indexer
 pnpm install      # compila módulos nativos (better-sqlite3, sqlite-vec, onnxruntime-node)
 pnpm build        # TypeScript → dist/

@@ -16,6 +16,8 @@ node dist/cli/index.js ui
 
 The CLI opens the dashboard at `http://127.0.0.1:7333` by default. If that port is in use, run `node dist/cli/index.js ui --port 7334`. Open **Projetos** to register a repository, or **Documentação** to add a manual. Keep the process running while using the dashboard.
 
+In **Documentação**, choose **Arquivo ou pasta** for local material or **Site** to set the crawl depth and page limit. Select a collection to index it, link it to a project or read search results. Press `/` outside a field to focus code search. On phones, the five views are in the bottom navigation.
+
 ## Search a repository and its manual
 
 In a second terminal at the root of this clone, index the code and the `docs/rag` collection. The default local E5 model may download weights on its first run.
@@ -58,6 +60,8 @@ The November 26, 2026 benchmark used the same 24 conceptual code questions and 2
 | Nemotron 3.5 with the NVIDIA reranker | 19/24 | **20/20** |
 
 The targets were 22/24 for code and 16/20 for documentation. Vector-only Nemotron retrieved 23/24 code files. The code experiment used 5,815 of 6,961 vectors after 28 batches received HTTP 422. Documentation had full coverage. All 24 target code files had at least one vector. With reranking, the correct documentation section rose from first place on 17 questions to first place on all 20. [Benchmark and per-question ranks](docs/rag/avaliacao.md#benchmark-de-modelos-no-mcp-indexer)
+
+On November 27, adding the matching body window to the reranker input retrieved **24/24 code files in the top 10**, including 17 at rank one, with the same index and candidates. [Code reranking results](docs/rag/avaliacao.md#reranker-de-código-com-o-trecho-correspondente)
 
 E5 is the default embedding model and reranking starts disabled. Choose Granite, OpenRouter or a compatible HTTP service per project or collection. [Semantic profiles](#semantic-profiles-and-reranking) · [Architecture](docs/rag/README.md) · [Engineering rules](AGENTS.md)
 
@@ -120,7 +124,7 @@ optional `enrich` pass upgrades the most important files with LLM-verified summa
 ## Install & build
 
 ```bash
-git clone --branch codex/rag-codigo-documentacao https://github.com/Dellacurtais/mcp-indexer.git
+git clone --branch feature/rag-update https://github.com/Dellacurtais/mcp-indexer.git
 cd mcp-indexer
 pnpm install      # builds native modules (better-sqlite3, sqlite-vec, onnxruntime-node)
 pnpm build        # TypeScript → dist/

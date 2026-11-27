@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { CodeCatalog } from '../../dist/adapters/outbound/code/code-catalog.js';
+import { digest } from '../../dist/domain/retrieval/utils/text.js';
 import { SearchCode } from '../../dist/application/code/search-code.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -145,3 +147,85 @@ test(
     }
   },
 );
+
+test('code reranking preserves the winning body window across RRF and uses the indexed revision only', async (t) => {
+  const { repo } = fixture(t);
+  const signature = 'restoreCache(key: string)';
+  const text = [
+    'export function restoreCache() {',
+    ...Array(100).fill('  // padding for multiple indexed body windows'),
+    '  return recoverEvictedEntry(key);',
+    '}',
+  ].join('\n');
+  const file = { id: 1, project_id: 1, path: 'long.ts', language: 'typescript', content_hash: digest(text) };
+  const symbol = {
+    id: 1,
+    project_id: 1,
+    file_id: 1,
+    file_path: file.path,
+    line: 1,
+    end_line: 103,
+    signature,
+    kind: 'function',
+    name: 'restoreCache',
+    comment: 'Rebuild the cache.',
+  };
+  const path = join(repo, file.path);
+  writeFileSync(path, text);
+  const db = {
+    getProject: () => ({ root_path: repo }),
+    listFiles: () => [file],
+    getSymbolsByFile: () => [symbol],
+    getFileById: () => file,
+    getSymbolById: () => symbol,
+    searchSymbols: () => [symbol],
+    searchFiles: () => [file],
+    searchFileContents: () => [],
+  };
+  const catalog = new CodeCatalog(db);
+  const items = await catalog.items(1, repo);
+  const windows = items.filter((item) => item.kind === 'symbol_body');
+  const last = windows.at(-1);
+  assert.ok(windows.length > 1);
+  const asNeighbor = (item, score) => ({
+    entity: item.entity,
+    itemKey: item.key,
+    kind: item.kind,
+    hash: item.hash,
+    score,
+  });
+  let winner = asNeighbor(last, 0.99);
+  let documents;
+  const search = new SearchCode(catalog, {
+    store: { active: () => ({ id: 1 }), profile: () => ({ reranker: 'fixture' }) },
+    query: async () => ({ hits: [asNeighbor(windows[0], 0.6), winner] }),
+    models: {
+      rerank: async (_profile, _query, rows) => {
+        documents = new Map(rows.map((row) => [row.id, row.text]));
+        return [...documents.keys()];
+      },
+    },
+  });
+  const ask = () =>
+    search.searchWithDiag(1, 'sample', 'How are evicted entries recovered?', { mode: 'hybrid', type: 'all' });
+  const base = signature + '\n' + symbol.comment;
+  const exactWindow = text.slice(-1200);
+  assert.ok(exactWindow.includes('recoverEvictedEntry'));
+  assert.equal((await ask()).diagnostics.rerankBodyCount, 1);
+  assert.equal(documents.get('symbol:1'), base + '\n' + exactWindow);
+  assert.equal(documents.get('file:1'), file.path);
+
+  winner = { ...winner, hash: 'mismatch' };
+  assert.equal((await ask()).diagnostics.rerankBodyCount, 0);
+  assert.equal(documents.get('symbol:1'), base);
+  winner = asNeighbor(last, 0.99);
+  writeFileSync(path, text.replace('recoverEvictedEntry', 'locallyEditedVersion'));
+  assert.equal((await ask()).diagnostics.rerankBodyCount, 0);
+  assert.equal(documents.get('symbol:1'), base);
+  writeFileSync(path, text);
+  assert.equal(
+    (await catalog.matchedBodies(1, [{ symbol, neighbor: { ...winner, itemKey: undefined } }])).size,
+    0,
+  );
+  assert.equal((await catalog.matchedBodies(2, [{ symbol, neighbor: winner }])).size, 0);
+});

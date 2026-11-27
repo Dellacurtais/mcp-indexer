@@ -34,9 +34,12 @@ test('the dashboard serves the entire browser module graph from the compiled ent
       [...visited].some((path) => path.startsWith('/browser/' + feature + '/')),
       feature,
     );
-  const css = await app.request(page('link[rel=stylesheet]').attr('href')!);
-  assert.equal(css.status, 200);
-  assert.match(css.headers.get('content-type') ?? '', /text\/css/);
+  for (const node of page('link[rel=stylesheet]').toArray()) {
+    const href = page(node).attr('href')!;
+    const css = await app.request(href);
+    assert.equal(css.status, 200, href);
+    assert.match(css.headers.get('content-type') ?? '', /text\/css/, href);
+  }
 });
 
 test('missing modules and APIs return 404; page navigation returns the dashboard', async () => {

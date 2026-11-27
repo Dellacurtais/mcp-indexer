@@ -9,7 +9,9 @@ import type { EmbeddingService } from '../models/providers/embeddings.js';
 import type { CodeIndexDB } from '../sqlite/db.js';
 import type { VectorStore } from '../vector-stores/factory.js';
 import { expandGraph } from './graph-expansion-source.js';
-import { windows, words } from './utils/code-catalog.js';
+import type { MatchedSymbolBody } from '../../../application/ports/interfaces/matched-symbol-body.js';
+import { MatchedSymbolBodies } from './matched-symbol-bodies.js';
+import { symbolLabel, symbolWindows, words } from './utils/code-catalog.js';
 
 export class CodeCatalog implements CodeCorpus {
   constructor(
@@ -17,6 +19,9 @@ export class CodeCatalog implements CodeCorpus {
     private readonly oldEmbedding: () => EmbeddingService,
     private readonly oldStore: () => VectorStore | null,
   ) {}
+  matchedBodies(id: number, matches: MatchedSymbolBody[]) {
+    return new MatchedSymbolBodies(this.db).read(id, matches);
+  }
   hydrate(id: number, entity: string) {
     const [key, hash] = entity.slice(2).split('@');
     const ref = Number(key);
@@ -87,28 +92,10 @@ export class CodeCatalog implements CodeCorpus {
       );
       for (const s of syms) {
         const ref = 's:' + s.id;
-        const label = [
-          s.name,
-          words(s.name),
-          s.kind,
-          s.signature,
-          s.comment,
-          words(f.path),
-          f.summary,
-          body
-            .match(/^\s*\/\*\*?([\s\S]+?)\*\//)?.[1]
-            ?.replace(/\n\s*\*\s?/g, ' ')
-            .trim()
-            .slice(0, 350),
-        ]
-          .filter(Boolean)
-          .join('\n');
+        const label = symbolLabel(s, f, body);
         const entity = ref + '@' + f.content_hash;
         add(ref, entity, 'symbol', label);
-        const start = Math.max(0, (s.line ?? 1) - 1),
-          end = s.end_line ?? Math.min(lines.length, start + 12);
-        const excerpt = lines.slice(start, end).join('\n');
-        windows(excerpt).forEach((slice, i) => {
+        symbolWindows(s, lines).forEach((slice, i) => {
           if (slice.trim()) add(ref + ':body:' + i, entity, 'symbol_body', label + '\n' + slice);
         });
         if (s.parent) {

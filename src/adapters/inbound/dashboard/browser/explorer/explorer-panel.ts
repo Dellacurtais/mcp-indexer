@@ -5,7 +5,7 @@ import type { ProjectsApi } from '../projects/projects-api.js';
 import { fillProjectOptions } from '../projects/utils/project-options.js';
 import { byId, errorMessage, node } from '../utils/dom.js';
 import { EXPLORE_RUNS_API } from './constants/explorer.js';
-import { runButton, runMetrics, trailRow } from './utils/run-view.js';
+import { runButton, runMetrics, runState, trailRow } from './utils/run-view.js';
 
 export class ExplorerPanel implements DashboardPanel {
   private readonly projectsSelect = byId<HTMLSelectElement>('explore-project');
@@ -49,7 +49,7 @@ export class ExplorerPanel implements DashboardPanel {
       this.list.replaceChildren(node('p', 'muted', 'Selecione um projeto.'));
       return;
     }
-    this.list.replaceChildren(node('p', 'muted', 'carregando…'));
+    this.list.replaceChildren(node('p', 'muted', 'Carregando…'));
     try {
       const { runs } = await this.http.get<{ runs: ExploreRunSummary[] }>(
         EXPLORE_RUNS_API + '?' + new URLSearchParams({ projectId }),
@@ -62,7 +62,13 @@ export class ExplorerPanel implements DashboardPanel {
               button.addEventListener('click', () => void this.openDetail(run.id));
               return button;
             })
-          : [node('p', 'muted', 'Nenhuma run ainda. Rode agent_explore no editor.')]),
+          : [
+              node(
+                'p',
+                'muted',
+                'Nenhuma execução registrada. Inicie uma investigação com agent_explore no editor.',
+              ),
+            ]),
       );
     } catch (error) {
       if (revision === this.listRevision) this.showError(error);
@@ -75,12 +81,13 @@ export class ExplorerPanel implements DashboardPanel {
       const { run } = await this.http.get<{ run: ExploreRunDetail }>(EXPLORE_RUNS_API + '/' + id);
       if (revision !== this.detailRevision) return;
       byId('explore-detail-title').textContent = run.task;
-      byId('explore-detail-meta').textContent =
-        run.model + ' · status ' + run.status + ' (' + run.stop_reason + ') · ' + runMetrics(run);
+      byId('explore-detail-meta').textContent = run.model + ' · ' + runState(run) + ' · ' + runMetrics(run);
       byId('explore-detail-trail').replaceChildren(
-        ...(run.trail.length ? run.trail.map(trailRow) : [node('p', 'muted', 'sem tool calls')]),
+        ...(run.trail.length
+          ? run.trail.map(trailRow)
+          : [node('p', 'muted', 'Nenhuma chamada de ferramenta.')]),
       );
-      byId('explore-detail-report').textContent = run.report || '(vazio)';
+      byId('explore-detail-report').textContent = run.report || 'Nenhum relatório disponível.';
       this.detail.classList.remove('hidden');
       this.detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (error) {

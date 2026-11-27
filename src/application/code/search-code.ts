@@ -1,6 +1,6 @@
 import type { DBFile, DBSymbol, HybridSearchResult } from '../../domain/code/interfaces/index.js';
 import { languageIdForPath } from '../../domain/code/utils/language-id.js';
-import type { VectorKind } from '../../domain/retrieval/profiles.js';
+import type { Neighbor, VectorKind } from '../../domain/retrieval/profiles.js';
 import { planQuery } from '../../domain/retrieval/utils/plan-query.js';
 import { rrfMerge } from '../../domain/retrieval/utils/reciprocal-rank-fusion.js';
 import { searchOptions } from './utils/search-options.js';
@@ -42,6 +42,7 @@ export class SearchCode {
     };
     const rank = (rows: HybridSearchResult[]) =>
       rows.map((r) => ({ ...r, candidateId: r.type + ':' + r.id }));
+    const bodyMatches = new Map<number, Neighbor>();
     const channels: { items: ReturnType<typeof rank>; weight: number }[] = [];
     const lexical = () => {
       const rows = this.corpus.lexical(id, query, type, depth, options);
@@ -78,7 +79,9 @@ export class SearchCode {
           const rows: HybridSearchResult[] = [];
           for (const n of report.hits) {
             const data = this.corpus.hydrate(id, n.entity);
-            if (data)
+            if (data) {
+              if (n.kind === 'symbol_body' && n.itemKey && n.score > (bodyMatches.get(data.id)?.score ?? -1))
+                bodyMatches.set(data.id, n);
               rows.push({
                 type: n.entity.startsWith('f:') ? 'file' : 'symbol',
                 id: data.id,
@@ -87,6 +90,7 @@ export class SearchCode {
                 vector_score: n.score,
                 score: n.score,
               });
+            }
           }
           diagnostics.vectorRawMatches = (diagnostics.vectorRawMatches ?? 0) + report.hits.length;
           diagnostics.vectorRehydrated = rows.length;
@@ -110,6 +114,14 @@ export class SearchCode {
     if (profile.reranker && mode === 'hybrid' && merged.length > 1) {
       try {
         const byId = new Map(merged.map((r) => [r.candidateId, r]));
+        const matches = merged.flatMap((hit) => {
+          const neighbor = bodyMatches.get(hit.id);
+          return hit.type === 'symbol' && neighbor ? [{ symbol: hit.data as DBSymbol, neighbor }] : [];
+        });
+        const bodies = matches.length
+          ? await this.corpus.matchedBodies(id, matches)
+          : new Map<number, string>();
+        diagnostics.rerankBodyCount = bodies.size;
         const order = await this.semantic.models.rerank(
           profile,
           query,
@@ -118,7 +130,9 @@ export class SearchCode {
             text:
               r.type === 'file'
                 ? (r.data as DBFile).path
-                : [(r.data as DBSymbol).signature, (r.data as DBSymbol).comment].filter(Boolean).join('\n'),
+                : [(r.data as DBSymbol).signature, (r.data as DBSymbol).comment, bodies.get(r.id)]
+                    .filter(Boolean)
+                    .join('\n'),
           })),
         );
         merged = [...new Set([...order, ...byId.keys()])].flatMap((k) => (byId.has(k) ? [byId.get(k)!] : []));

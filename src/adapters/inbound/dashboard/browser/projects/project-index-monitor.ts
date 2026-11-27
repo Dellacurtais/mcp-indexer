@@ -1,4 +1,5 @@
 import type { ProgressEvent as IndexEvent } from '../../routes/interfaces/indexing.js';
+import { INDEX_PHASES } from './constants/projects.js';
 import { byId, errorMessage } from '../utils/dom.js';
 import type { IndexProgressView } from './interfaces/index-progress.js';
 import type { ProjectsApi } from './projects-api.js';
@@ -55,7 +56,8 @@ export class ProjectIndexMonitor {
           if (event.total && event.current != null) {
             run.total = event.total;
             run.current = event.current;
-            run.counter = event.phase + ': ' + event.current + '/' + event.total;
+            run.counter =
+              event.current.toLocaleString('pt-BR') + ' de ' + event.total.toLocaleString('pt-BR');
           }
           if (run === this.visible) this.updateCounter(run);
         } else if (event?.type === 'done') {
@@ -86,7 +88,7 @@ export class ProjectIndexMonitor {
   }
 
   private updateCounter(run: IndexProgressView): void {
-    byId('index-phase').textContent = run.phase;
+    byId('index-phase').textContent = INDEX_PHASES[run.phase] ?? run.phase;
     byId('index-counter').textContent = run.counter;
     this.bar.max = run.total ?? 1;
     this.bar.value = run.current;

@@ -28,8 +28,8 @@ test('projects register a folder, receive indexing events and search the resulti
   await page.fill('#new-project-path', dashboard.newProject);
   await page.click('#btn-confirm-add');
   const row = page.locator('.project-row', { hasText: 'Frontend & docs' });
-  await row.getByRole('button', { name: 'status' }).click();
-  await waitText(page, '.project-row .stats', 'arq 0%');
+  await row.getByRole('button', { name: 'Ver cobertura' }).click();
+  await waitText(page, '.project-row .stats', 'arquivos 0%');
   // Exercise the real child process and event stream with offline structural indexing.
   await page.route('**/api/projects/*/index', async (route) => {
     assert.deepEqual(route.request().postDataJSON(), {});
@@ -37,8 +37,8 @@ test('projects register a folder, receive indexing events and search the resulti
     await route.fulfill({ response });
   });
   await row.getByRole('button', { name: 'Indexar' }).click();
-  await waitText(page, '#index-phase', 'done');
-  await waitText(page, '.project-row .stats', '1 arquivos');
+  await waitText(page, '#index-phase', 'Concluída');
+  await waitText(page, '.project-row .stats', '1 arquivo');
   await selectTab(page, 'search');
   await page.locator('#search-project option', { hasText: 'Frontend & docs' }).waitFor({ state: 'attached' });
   await page.selectOption('#search-project', dashboard.newProject);
@@ -271,11 +271,42 @@ test('Explorer reads persisted metrics, tool calls and the report for the select
   await page.selectOption('#explore-project', { label: 'sample' });
   await page.getByRole('button', { name: /Investigar <cache> & relatório/ }).click();
   await waitText(page, '#explore-detail-meta', '1.250');
-  await waitText(page, '#explore-detail-meta', '1.3s');
+  await waitText(page, '#explore-detail-meta', '1,3 s');
   await waitText(page, '#explore-detail-trail', 'restoreCache');
   assert.equal(await page.textContent('#explore-detail-report'), 'Primeira linha\nSegunda linha');
   await page.click('#btn-explore-close');
   await page.locator('#explore-detail').waitFor({ state: 'hidden' });
   await page.click('#btn-explore-refresh');
   await waitText(page, '#explore-runs', 'Investigar <cache>');
+});
+
+test('all five views fit desktop and mobile, and source type and search shortcuts work from the keyboard', async (t) => {
+  const page = await dashboard.page(t);
+  await page.goto(dashboard.url + '/#docs');
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 840 });
+    for (const tab of ['projects', 'search', 'explore', 'config', 'docs']) {
+      await selectTab(page, tab);
+      assert.equal(await page.locator('nav [aria-current=page]').getAttribute('data-tab'), tab);
+      assert.equal(await page.locator('.view:visible').count(), 1);
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        tab + ' at ' + width,
+      );
+    }
+    const source = page.locator('#doc-source');
+    assert.ok((await source.boundingBox())!.height >= 40);
+    await page.getByText('Site', { exact: true }).click();
+    await page.locator('#web-options').waitFor();
+    assert.equal(await source.getAttribute('type'), 'url');
+    await page.getByText('Arquivo ou pasta', { exact: true }).click();
+    assert.ok(await page.locator('#web-options').isHidden());
+    assert.equal(await source.getAttribute('type'), 'text');
+    await page.locator('nav [data-tab=docs]').focus();
+    await page.keyboard.press('/');
+    await page.waitForFunction(() => document.activeElement?.id === 'search-query');
+    await page.keyboard.type('parse/path');
+    assert.equal(await page.locator('#search-query').inputValue(), 'parse/path');
+    await page.locator('#search-query').fill('');
+  }
 });

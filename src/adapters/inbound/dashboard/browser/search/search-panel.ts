@@ -17,7 +17,10 @@ export class SearchPanel implements DashboardPanel {
     private readonly http: DashboardClient,
     private readonly projects: ProjectsApi,
   ) {
-    byId('btn-search').addEventListener('click', () => void this.search());
+    byId('code-query-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      void this.search();
+    });
     this.project.addEventListener('change', () => {
       this.searchRevision++;
       this.results.replaceChildren();

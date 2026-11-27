@@ -19,6 +19,26 @@ As metas eram de 90% em código (22/24) e 80% em documentação (16/20). O exper
 
 **Reordenação.** Em código, o reranker recebeu 40 candidatos por pergunta e respondeu às 24 chamadas. Os 24 arquivos esperados estavam entre os candidatos. O texto enviado representava cada arquivo pelo caminho e cada símbolo pela assinatura e pelo comentário. Nas três regressões, a janela de corpo encontrada pelo vetor continha a implementação pedida. Ao priorizar caminhos distintos para montar o resultado público, `ProjectRefreshes` passou da 9ª para a 11ª posição, `searchOptions` da 5ª para a 14ª e `SearchCode` da 3ª para a 22ª. O código aplica o reranker no modo híbrido. Em documentação, o reranker recebeu título, seção e conteúdo da passagem no vetorial e no híbrido. No híbrido, a seção correta passou de 17/20 para 20/20 em primeiro lugar.
 
+## Reranker de código com o trecho correspondente
+
+Em 27 de novembro de 2026, repetimos as 24 perguntas de código pelo MCP via stdio, com o reranker `nvidia/nemotron-3.5-rerank-8b:free` no OpenRouter. Para cada símbolo com correspondência vetorial de corpo, a entrada passou a incluir a janela que produziu o match, junto da assinatura e do comentário. Cada arquivo continuou representado pelo caminho.
+
+| Entrada da busca híbrida | Arquivo no top 10 | Arquivo em primeiro |
+|---|---:|---:|
+| Sem reranker | 22/24 | 10/24 |
+| Reranker com assinatura e comentário | 19/24 | 5/24 |
+| Reranker com assinatura, comentário e trecho correspondente | **24/24** | **17/24** |
+
+| Pergunta e símbolo do arquivo esperado | Sem reranker | Com assinatura e comentário | Com trecho |
+|---|---:|---:|---:|
+| C04 · `ProjectRefreshes` | 9 | 11 | **1** |
+| C17 · `searchOptions` | 5 | 14 | **3** |
+| C21 · `SearchCode` | 3 | 22 | **1** |
+
+As posições 11, 14 e 22 vieram da ordenação completa da rodada anterior, aplicando a mesma prioridade a caminhos distintos usada pelo MCP. C02 e C16, antes ausentes do top 10 nas duas condições, subiram para a sétima posição. [Posições e quantidade de trechos por pergunta](../../evals/rag/results/nemotron-3.5-corpo-2026-11-27.csv)
+
+A comparação reutilizou o índice congelado de `d876f67` (5.815 de 6.961 vetores) e os embeddings reais das mesmas consultas. Conferimos a identidade e a ordem dos 40 candidatos de cada pergunta antes do reranking e validamos cada trecho contra o item indexado. Dos 960 candidatos, 463 receberam o trecho do corpo. As 24 chamadas de reranking retornaram HTTP 200, com 118.041 tokens informados pelo provedor. O p95 de 4,16 s mede a chamada ao reranker. Os resultados de documentação na tabela anterior são da rodada de 26 de novembro.
+
 ## Avaliação inicial da arquitetura
 
 A avaliação compara o executável de `c8f343d` com o da nova arquitetura usando os mesmos 16 arquivos, extraídos daquela revisão por `git show`. O cliente MCP abre um processo por stdio e verifica os resultados públicos. A documentação usa os 109 trechos extraídos do diretório `docs/rag` do CodeStudio. As perguntas misturam inglês e português.

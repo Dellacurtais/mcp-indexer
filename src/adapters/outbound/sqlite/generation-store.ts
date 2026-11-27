@@ -189,7 +189,7 @@ export class SqliteGenerationStore implements GenerationPort {
   }
   nearest(id: number, values: number[], kinds: VectorKind[], limit: number): Neighbor[] {
     this.load();
-    const query = this.db.prepare(`SELECT i.entity,i.kind,i.hash,n.distance FROM
+    const query = this.db.prepare(`SELECT i.entity,i.kind,i.hash,i.item_key AS itemKey,n.distance FROM
       (SELECT rowid,distance FROM ${table(id)} WHERE embedding MATCH ? AND k=? AND kind=?) n
       JOIN rag_items i ON i.rowid=n.rowid WHERE i.gen=? ORDER BY n.distance`);
     const unique = new Map<string, Neighbor>();
@@ -198,7 +198,13 @@ export class SqliteGenerationStore implements GenerationPort {
       for (const row of rows) {
         const score = 1 / (1 + row.distance);
         if ((unique.get(row.entity)?.score ?? -1) < score)
-          unique.set(row.entity, { entity: row.entity, kind: row.kind, hash: row.hash, score });
+          unique.set(row.entity, {
+            entity: row.entity,
+            kind: row.kind,
+            hash: row.hash,
+            itemKey: row.itemKey,
+            score,
+          });
       }
     }
     return [...unique.values()]
