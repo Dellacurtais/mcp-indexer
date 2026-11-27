@@ -8,6 +8,9 @@ import { CODE_SEARCH_MAX_LIMIT } from '../../application/code/constants/search.j
 import { InstallProject } from '../../application/projects/install-project.js';
 import { collectionWorkspace, createCollectionServices } from '../documentation.js';
 import { ConfigureProjectProfile } from '../../application/code/configure-project-profile.js';
+import { ProbeModelProfile } from '../../application/retrieval/probe-model-profile.js';
+import { ProfileModels } from '../../adapters/outbound/models/profile-models.js';
+import { ProfileModelCache } from '../../adapters/outbound/models/profile-model-cache.js';
 import { createWorkspaceIndex } from '../indexing/workspace-index.js';
 import { openCollection } from '../mcp/collection-session.js';
 import { openMcpProject } from '../mcp/project-session.js';
@@ -28,6 +31,14 @@ export function createCliServices(): CliServices {
     index,
     search: new SearchProject(repository, directories, withProjectSearch, CODE_SEARCH_MAX_LIMIT),
     collections: createCollectionServices(),
+    async probeModels(name, opts) {
+      const cache = new ProfileModelCache();
+      try {
+        return await new ProbeModelProfile(new ProfileModels(cache)).execute(name, opts);
+      } finally {
+        await cache.dispose();
+      }
+    },
     configureProject: (path, name, opts) => profiles.execute(path, name, opts),
     install: new InstallProject(directories, new LocalProjectScaffold(root), index),
     enrich: createEnrichment(),

@@ -10,6 +10,7 @@ import {
   type VectorKind,
 } from '../../../domain/retrieval/profiles.js';
 import { loadNativeModule as require } from './constants/native-modules.js';
+import { vectorSpace } from '../../../domain/retrieval/utils/vector-space.js';
 
 import type {
   DistanceRow,
@@ -40,10 +41,26 @@ export class SqliteGenerationStore implements GenerationPort {
     if (!Number.isInteger(profile.dimensions) || profile.dimensions < 1 || profile.dimensions > 8192)
       throw Error('Dimensions must be between 1 and 8192');
     this.db
-      .prepare(
-        'INSERT INTO rag_scopes(scope,profile) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET profile=excluded.profile, building=NULL',
-      )
-      .run(scope, JSON.stringify(profile));
+      .transaction(() => {
+        this.db
+          .prepare(
+            'INSERT INTO rag_scopes(scope,profile) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET profile=excluded.profile, building=NULL',
+          )
+          .run(scope, JSON.stringify(profile));
+        const active = this.active(scope);
+        if (active && vectorSpace(active.profile) === vectorSpace(profile)) {
+          // Keep the published space queryable with its current credential during the next rebuild.
+          const updated = {
+            ...active.profile,
+            keyEnv: profile.keyEnv,
+            credentialSource: profile.credentialSource,
+          };
+          this.db
+            .prepare('UPDATE rag_generations SET profile=? WHERE id=?')
+            .run(JSON.stringify(updated), active.id);
+        }
+      })
+      .immediate();
   }
   active(scope: Scope): Generation | undefined {
     const row = this.db

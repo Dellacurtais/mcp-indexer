@@ -8,6 +8,7 @@ import type { IndexWorkspaceActions } from '../../../../application/ports/interf
 import type { DocumentSession } from '../../../../application/ports/interfaces/document-reader.js';
 import type { PackageVersion } from '../../../../application/ports/interfaces/build-info.js';
 import type { SemanticProfile } from '../../../../domain/retrieval/profiles.js';
+import type { ModelProbe } from '../../../../application/ports/interfaces/model-probe.js';
 import type { OpenMcpProject } from '../../mcp/interfaces/project-session.js';
 import type { UiOpts } from '../commands/interfaces/ui.js';
 export interface CliServices {
@@ -15,6 +16,7 @@ export interface CliServices {
   index: IndexWorkspaceActions;
   projects: ProjectActions;
   collections: CollectionActions;
+  probeModels: ModelProbe['execute'];
   enrich: EnrichActions;
   install: InstallActions;
   login: CopilotDeviceFlow;

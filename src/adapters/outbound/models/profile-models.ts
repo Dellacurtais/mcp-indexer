@@ -4,14 +4,17 @@ import type { ModelPort } from '../../../application/ports/interfaces/semantic-i
 import type { SemanticProfile } from '../../../domain/retrieval/profiles.js';
 import { vectorSpace } from '../../../domain/retrieval/utils/vector-space.js';
 import type { Extractor } from './interfaces/profile-models.js';
-import type { EmbeddingResponse, RerankingResponse } from './interfaces/remote-inference.js';
+import { RemoteProfileModels } from './remote-profile-models.js';
 import { LocalReranker } from './providers/local-reranker.js';
 import { resolveModelCacheDir } from './providers/model-cache.js';
 
 import { sharedModelCache } from './utils/profile-models.js';
 
 export class ProfileModels implements ModelPort {
-  constructor(private readonly cache = sharedModelCache) {}
+  constructor(
+    private readonly cache = sharedModelCache,
+    private readonly remote = new RemoteProfileModels(),
+  ) {}
 
   private local(profile: SemanticProfile): Promise<Extractor> {
     const key = vectorSpace(profile);
@@ -41,31 +44,10 @@ export class ProfileModels implements ModelPort {
     }
     return pending;
   }
-  private async request<T>(url: string, profile: SemanticProfile, payload: object): Promise<T> {
-    const token = profile.keyEnv && process.env[profile.keyEnv];
-    if (profile.keyEnv && !token) throw Error('Missing credential variable ' + profile.keyEnv);
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(60000),
-    });
-    if (!response.ok) throw Error('Model provider returned HTTP ' + response.status);
-    return response.json();
-  }
   async embed(profile: SemanticProfile, inputs: string[], query: boolean): Promise<number[][]> {
     const prefix = profile.protocol === 'e5' ? (query ? 'query: ' : 'passage: ') : '';
     const texts = inputs.map((t) => prefix + t);
-    if (profile.provider === 'remote') {
-      const body = await this.request<EmbeddingResponse>(profile.endpoint!, profile, {
-        model: profile.model,
-        input: texts,
-      });
-      if (!Array.isArray(body.data)) throw Error('Missing embedding data');
-      return body.data
-        .sort((a: { index: number }, b: { index: number }) => a.index - b.index)
-        .map((r: { embedding: number[] }) => r.embedding);
-    }
+    if (profile.provider === 'remote') return this.remote.embed(profile, texts, query);
     const extractor = await this.local(profile);
     const output = await extractor(texts, {
       pooling: profile.protocol === 'granite' ? 'cls' : 'mean',
@@ -79,15 +61,7 @@ export class ProfileModels implements ModelPort {
     candidates: { id: string; text: string }[],
   ): Promise<string[]> {
     if (!profile.reranker || candidates.length < 2) return candidates.map((c) => c.id);
-    if (profile.rerankEndpoint) {
-      const body = await this.request<RerankingResponse>(profile.rerankEndpoint, profile, {
-        model: profile.reranker,
-        query,
-        documents: candidates.map((c) => c.text),
-        top_n: candidates.length,
-      });
-      return body.results.map((r: { index: number }) => candidates[r.index]?.id).filter(Boolean);
-    }
+    if (profile.rerankEndpoint) return this.remote.rerank(profile, query, candidates);
     let ranker = this.cache.rankers.get(profile.reranker);
     if (!ranker) {
       ranker = new LocalReranker({ model: profile.reranker });

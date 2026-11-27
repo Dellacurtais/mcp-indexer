@@ -1,5 +1,26 @@
 # Avaliação do RAG
 
+## Benchmark de modelos no mcp-indexer
+
+Em 26 de novembro de 2026, o cliente MCP por stdio consultou o código da revisão `d876f67` (681 arquivos e 2.608 símbolos) e o manual de RAG do CodeStudio (21 documentos e 109 passagens). A mesma lista de 24 perguntas conceituais de código e 20 perguntas de documentação foi usada em todos os modos. O critério de código exigia o caminho exato nos dez resultados de `search` com todos os tipos. O de documentação exigia fonte e seção exatas nas cinco passagens de `rag_search_docs`. As citações foram conferidas por ID e hash.
+
+| Busca | E5 local | Granite local | Nemotron 3.5 | Nemotron 3.5 com reranker |
+|---|---:|---:|---:|---:|
+| Código · lexical | 2/24 | 2/24 | 2/24 | 2/24 |
+| Código · vetorial | 8/24 | 15/24 | **23/24** | **23/24** |
+| Código · híbrida | 9/24 | 14/24 | **22/24** | 19/24 |
+| Docs · lexical | 19/20 | 19/20 | 19/20 | 19/20 |
+| Docs · vetorial | 16/20 | 19/20 | **20/20** | **20/20** |
+| Docs · híbrida | 18/20 | 19/20 | **20/20** | **20/20** |
+
+As metas eram de 90% em código (22/24) e 80% em documentação (16/20). O experimento usou `nvidia/nemotron-3.5-embed-1b:free` com 2.048 dimensões e, quando habilitado, `nvidia/nemotron-3.5-rerank-8b:free` no OpenRouter. O gabarito congelado tem SHA-256 `d790a60912e424a1a07ff90d710b2a29997155b1044ea87baac1355e1f1833ea`. O CSV registra a posição por pergunta e modo. Uma célula vazia indica que o alvo ficou fora do corte. [Posições das 44 perguntas](../../evals/rag/results/nemotron-3.5-2026-11-26.csv)
+
+**Cobertura.** O provedor recusou 28 lotes de código com HTTP 422. O experimento publicou em um banco isolado os 5.815 de 6.961 itens com vetor confirmado (83,5%). O FTS cobriu os 681 arquivos. Havia vetores em 609 arquivos, inclusive nos 24 esperados. Nos controles com exatamente os mesmos itens vetoriais, o híbrido obteve 9/24 com E5 e 15/24 com Granite. O resultado de código do Nemotron descreve esse índice parcial. Em uso normal, a publicação de uma geração exige cobertura integral do manifesto. A documentação obteve os 538 vetores esperados nos três modelos.
+
+**Reordenação.** Em código, o reranker recebeu 40 candidatos por pergunta e respondeu às 24 chamadas. Os 24 arquivos esperados estavam entre os candidatos. O texto enviado representava cada arquivo pelo caminho e cada símbolo pela assinatura e pelo comentário. Nas três regressões, a janela de corpo encontrada pelo vetor continha a implementação pedida. Ao priorizar caminhos distintos para montar o resultado público, `ProjectRefreshes` passou da 9ª para a 11ª posição, `searchOptions` da 5ª para a 14ª e `SearchCode` da 3ª para a 22ª. O código aplica o reranker no modo híbrido. Em documentação, o reranker recebeu título, seção e conteúdo da passagem no vetorial e no híbrido. No híbrido, a seção correta passou de 17/20 para 20/20 em primeiro lugar.
+
+## Avaliação inicial da arquitetura
+
 A avaliação compara o executável de `c8f343d` com o da nova arquitetura usando os mesmos 16 arquivos, extraídos daquela revisão por `git show`. O cliente MCP abre um processo por stdio e verifica os resultados públicos. A documentação usa os 109 trechos extraídos do diretório `docs/rag` do CodeStudio. As perguntas misturam inglês e português.
 
 ## Código

@@ -44,4 +44,9 @@ export function registerDocs(program: Command, services: CliServices) {
   profileOptions(program.command('profile <project> <profile>')).action((root, profile, options) =>
     report(() => services.configureProject(root, profile, options)),
   );
+  profileOptions(
+    program
+      .command('probe <profile>')
+      .description('Test embeddings and optional reranking with two sample passages'),
+  ).action((profile, options) => report(() => services.probeModels(profile, options)));
 }

@@ -9,11 +9,13 @@ export interface SemanticProfile {
   revision: string;
   dimensions: number;
   provider: 'local' | 'remote';
-  protocol: 'e5' | 'granite' | 'plain';
+  protocol: 'e5' | 'granite' | 'plain' | 'input-type';
   endpoint?: string;
   keyEnv?: string;
+  credentialSource?: 'codestudio-openrouter';
   reranker?: string;
   rerankEndpoint?: string;
+  rerankKeyEnv?: string;
 }
 
 export interface IndexItem {

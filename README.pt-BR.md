@@ -1,45 +1,73 @@
-# code-context
+# mcp-indexer
 
 [English](README.md) · **Português**
 
-O `code-context` indexa código e coleções de documentação. A CLI, o painel local e o servidor MCP compartilham o mesmo motor de recuperação. Símbolos apontam para arquivo e linha. Passagens apontam para a fonte, a seção e a página ou âncora.
+O `mcp-indexer` oferece a CLI `code-context`, um painel local e um servidor MCP para pesquisar código e documentação. Cada símbolo aponta para arquivo e linha. Cada passagem documental aponta para a seção e a fonte, com página ou âncora quando disponível.
 
-## Experimentar o RAG neste repositório
+## Abrir o painel
 
-Execute na raiz do clone. O primeiro uso de E5 pode baixar o modelo ONNX.
+Na raiz do clone, use Node.js 22 e pnpm 10.22.0.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-node dist/cli/index.js index .
-node dist/cli/index.js docs add manual docs/rag
-node dist/cli/index.js docs index manual
-node dist/cli/index.js docs link manual .
-node dist/cli/index.js docs search manual "Como a geração anterior continua disponível?"
-node dist/cli/index.js docs status manual
 node dist/cli/index.js ui
 ```
 
-No painel, abra **Documentação** e clique em um resultado para ler a passagem. Para indexar um site, use `docs add manual <URL> --depth 2 --pages 60`. Coleções podem ser vinculadas a vários projetos.
+O comando abre o painel em `http://127.0.0.1:7333` por padrão. Se essa porta estiver ocupada, use `node dist/cli/index.js ui --port 7334`. Abra **Projetos** para cadastrar um repositório ou **Documentação** para adicionar um manual. Mantenha o processo em execução enquanto usar o painel.
+
+## Pesquisar no repositório e no manual
+
+Em outro terminal na raiz do clone, indexe o código e a coleção `docs/rag`. O E5 local pode baixar os pesos na primeira execução.
+
+```sh
+node dist/cli/index.js index .
+node dist/cli/index.js search "Onde a busca vetorial inclui o corpo dos símbolos?" . --mode hybrid --limit 10
+node dist/cli/index.js docs add manual docs/rag
+node dist/cli/index.js docs index manual
+node dist/cli/index.js docs link manual .
+node dist/cli/index.js docs search manual "Como a geração anterior continua disponível?" --mode hybrid --limit 5
+node dist/cli/index.js docs status manual
+```
+
+As coleções aceitam Markdown, TXT, HTML, PDFs com texto e sites de documentação. Para adicionar um site, use `docs add manual <URL> --depth 2 --pages 60`. Uma coleção pode atender vários projetos. Cada sessão de projeto tem acesso às coleções vinculadas.
+
+Configure o cliente MCP para iniciar um destes comandos por stdio.
 
 ```sh
 node dist/cli/index.js serve .
-# Em outro cliente, somente a coleção manual
+# Sessão exclusiva da coleção
 node dist/cli/index.js serve --collection manual
 ```
 
-No cliente MCP, `rag_search_docs` retorna os IDs das passagens. Passe um ID como `chunk_id` a `rag_read_doc` ou navegue com `rag_doc_outline`. Em modo projeto, uma chamada pode combinar a explicação do manual e a implementação.
+`rag_search_docs` devolve IDs de passagens. Passe um ID como `chunk_id` a `rag_read_doc` ou navegue pelas seções com `rag_doc_outline`. Em uma sessão de projeto, `pack_context` pode devolver a implementação e a documentação na mesma chamada.
 
 ```json
-{"name":"pack_context","arguments":{"query":"How is a complete semantic generation published?","sources":["code","docs"]}}
+{"name":"pack_context","arguments":{"query":"Como uma geração semântica completa é publicada?","sources":["code","docs"]}}
 ```
 
-O padrão é E5 multilíngue local com FTS5, sqlite-vec e RRF. Granite e provedores HTTP podem ser selecionados por projeto ou coleção. [Arquitetura](docs/rag/README.md) · [Avaliação](docs/rag/avaliacao.md) · [Regras do repositório](AGENTS.md)
+## Qualidade da busca
+
+Na avaliação de 26 de novembro de 2026, os modelos responderam às mesmas 24 perguntas conceituais de código e 20 de documentação. Em código, o acerto exigiu o arquivo esperado no top 10. Em documentação, exigiu a fonte e a seção esperadas no top 5.
+
+| Busca híbrida | Código · top 10 | Docs · top 5 |
+|---|---:|---:|
+| E5 local | 9/24 | 18/20 |
+| Granite local | 14/24 | 19/20 |
+| Nemotron 3.5 via OpenRouter | **22/24** | **20/20** |
+| Nemotron 3.5 com reranker NVIDIA | 19/24 | **20/20** |
+
+As metas eram 22/24 em código e 16/20 em documentação. A busca puramente vetorial do Nemotron recuperou 23/24 arquivos de código. O experimento de código usou 5.815 dos 6.961 vetores, após 28 lotes receberem HTTP 422. Os 24 arquivos esperados tinham ao menos um vetor. A documentação teve cobertura integral e, com reranking, a seção correta passou de 17 para 20 primeiros lugares. [Avaliação e posições por pergunta](docs/rag/avaliacao.md#benchmark-de-modelos-no-mcp-indexer)
+
+O perfil padrão usa E5 local com reranking desligado. O projeto e a coleção podem escolher Granite, OpenRouter ou outro serviço HTTP compatível. [Perfis semânticos](#perfis-semânticos-e-reranking) · [Arquitetura](docs/rag/README.md) · [Regras de engenharia](AGENTS.md)
 
 ---
 
 ## Índice
 
+- [Abrir o painel](#abrir-o-painel)
+- [Pesquisar no repositório e no manual](#pesquisar-no-repositório-e-no-manual)
+- [Qualidade da busca](#qualidade-da-busca)
 - [Como funciona](#como-funciona)
 - [Requisitos](#requisitos)
 - [Instalação e build](#instalação-e-build)
@@ -47,11 +75,12 @@ O padrão é E5 multilíngue local com FTS5, sqlite-vec e RRF. Granite e provedo
 - [Início rápido](#início-rápido)
 - [Referência da CLI](#referência-da-cli)
 - [Indexação](#indexação)
-- [Opcional: `enrich` (AWS Bedrock)](#opcional-enrich--resumos-e-camadas-com-llm-aws-bedrock)
+- [Enriquecimento com Bedrock ou Copilot](#enriquecimento-com-bedrock-ou-copilot)
+- [Perfis semânticos e reranking](#perfis-semânticos-e-reranking)
 - [Configuração e `.env`](#configuração-e-env)
 - [Configuração no editor (modo agente do Copilot)](#configuração-no-editor-modo-agente-do-copilot)
 - [Skill do agente (fazer o Copilot usar)](#skill-do-agente--fazer-o-copilot-usar)
-- [Ferramentas expostas](#ferramentas-expostas-somente-leitura)
+- [Ferramentas MCP](#ferramentas-mcp)
 - [Dados e armazenamento](#dados-e-armazenamento)
 - [Solução de problemas](#solução-de-problemas)
 - [Publicação e distribuição](#publicação-e-distribuição)
@@ -92,7 +121,8 @@ camadas verificados por LLM.
 ## Instalação e build
 
 ```bash
-git clone <url-do-repo> code-context && cd code-context
+git clone --branch codex/rag-codigo-documentacao https://github.com/Dellacurtais/mcp-indexer.git
+cd mcp-indexer
 pnpm install      # compila módulos nativos (better-sqlite3, sqlite-vec, onnxruntime-node)
 pnpm build        # TypeScript → dist/
 ```
@@ -156,7 +186,9 @@ code-context projects                   # lista todos os projetos indexados
 | Comando | Opções principais |
 |---|---|
 | `index` | `--no-embeddings` (só estrutural + FTS, pula o modelo), `--watch` (fica vivo, incremental) |
-| `serve` | `--no-embeddings`, `--no-watch` |
+| `serve` | `--collection <nome>` atende uma coleção por stdio. A sessão de projeto também aceita `--no-embeddings` e `--no-watch`. |
+| `docs` | `add`, `list`, `link`, `unlink`, `index`, `profile`, `status`, `search` |
+| `profile` / `probe` | Configura o perfil de um projeto ou testa o provedor com duas passagens de exemplo. |
 | `search` | `--mode auto\|fts\|vector\|hybrid`, `--type files\|symbols\|all`, `--limit <n>`, `--lang ts,py`, `--exclude-lang css,scss` |
 | `enrich` | `--kind bedrock\|copilot\|mock`, `--limit`, `--budget`, `--model`, `--inference`, `--min-lines`, `--dry-run`, `--synthesize` |
 | `ui` | `--port <n>`, `--no-open` |
@@ -185,7 +217,7 @@ home / a raiz do drive são recusadas). Todos os projetos compartilham um índic
 
 ---
 
-## Opcional: `enrich` — resumos e camadas com LLM (Bedrock **ou** Copilot)
+## Enriquecimento com Bedrock ou Copilot
 
 Tudo acima é local e grátis. O `enrich` opcionalmente usa um LLM para adicionar **resumos de uma
 linha por arquivo**, **tags de conceito**, **camadas verificadas** e uma **síntese de arquitetura
@@ -239,39 +271,27 @@ nunca o tocam. Para pular de vez: `pnpm install --no-optional`.
 
 Use `code-context profile . e5 --reranker Xenova/bge-reranker-base` para habilitar o reranker local de código. Use `code-context docs profile manual granite` e `code-context docs index manual` para trocar o modelo da coleção. A publicação é atômica após a verificação de cobertura. [Modelos e opções HTTP](docs/rag/README.md)
 
+O comando abaixo testa os dois modelos NVIDIA com duas passagens fixas e a conexão OpenRouter habilitada no CodeStudio.
+
+```sh
+code-context probe openrouter --use-codestudio --model nvidia/nemotron-3.5-embed-1b:free --revision 20261021 --dimensions 2048 --protocol input-type --reranker nvidia/nemotron-3.5-rerank-8b:free
+```
+
+Os mesmos argumentos funcionam em `profile <projeto>` e `docs profile <coleção>`. Para usar uma chave própria em `OPENROUTER_API_KEY`, omita `--use-codestudio`. Outros provedores compatíveis usam `remote --base-url <url>`. [Configuração e exemplos de busca](docs/rag/README.md#openrouter-e-outros-provedores)
+
 ---
 
 ## Painel de configuração (`code-context ui`)
 
-Para quem prefere não lidar com `.env` e IDs de modelo crípticos, rode:
+O painel escuta em loopback. `code-context ui --port 7334 --no-open` imprime o endereço para abertura manual. As cinco abas atendem aos seguintes usos.
 
-```bash
-code-context ui
-# ou: code-context ui --no-open --port 7333
-```
-
-Abre um painel local no navegador (`http://127.0.0.1:7333`) com três abas:
-
-- **Projetos** — lista os projetos indexados (arquivos, símbolos, cobertura vetorial, custo), adiciona
-  novas pastas e dispara a indexação com barra de progresso em tempo real (via SSE).
-- **Configuração AWS** — formulário amigável para credenciais AWS, orçamento por execução e **seletor
-  de modelo em cards**. Os modelos são **descobertos dinamicamente** da sua conta AWS via
-  `ListFoundationModels` + `ListInferenceProfiles` — sem catálogo estático que envelhece. O prefixo de
-  inference-profile (`us./eu./apac.`) é resolvido automaticamente. Botão **"Testar conexão"** valida as
-  credenciais e o modelo escolhido (faz um Converse de 1 token) antes de salvar.
-- **Busca** — playground que chama a mesma API híbrida do `serve` e mostra os resultados ranqueados.
-- **Explorer** — telemetria de cada run do `agent_explore` (inclusive falhas): o trail de tool calls,
-  uso de tokens (entrada/saída/cache), custo, duração, stop reason e o relatório markdown completo.
-  Clique numa run pra inspecionar o trail + relatório. Guardado localmente em `~/.code-context/index.db`
-  (tabela `explore_runs`).
-
-As credenciais são salvas em `~/.code-context/.env` (o mesmo arquivo lido pela CLI). O servidor escuta
-**apenas em `127.0.0.1`** (loopback) — suas credenciais AWS nunca saem da sua máquina.
-
-> **Requisitos para a aba de modelos:** a dep opcional `@aws-sdk/client-bedrock` precisa estar instalada
-> (`pnpm install` sem `--no-optional` cuida disso) e sua role AWS precisa das permissões
-> `bedrock:ListFoundationModels` + `bedrock:ListInferenceProfiles` (já incluídas em
-> `AmazonBedrockFullAccess`). Sem isso, a aba mostra um erro amigável e um campo manual de fallback.
+| Aba | O que permite fazer |
+|---|---|
+| Projetos | Cadastrar um repositório, iniciar a indexação, acompanhar o progresso ao vivo e consultar a cobertura. |
+| Documentação | Cadastrar fontes, indexar coleções, vinculá-las a projetos, pesquisar e ler a passagem citada. |
+| Busca | Consultar um projeto indexado e inspecionar os arquivos e símbolos retornados. |
+| Configuração | Conectar o Copilot, configurar o Bedrock e escolher modelos para enriquecimento e Explorer. |
+| Explorer | Inspecionar execuções concluídas ou com falha, chamadas de ferramentas, consumo, duração e relatórios. |
 
 ---
 
@@ -308,7 +328,7 @@ do editor — sem credenciais na config do launcher.
 |---|---|---|
 | `MCP_SERVER_NAME` | `code-context` | Nome mostrado ao cliente MCP no handshake |
 | `MCP_OUTPUT_CAP_LEVEL` | `economic` | Densidade da saída: `economic` → `ultra` |
-| `MCP_TOOLS` | `core` | Superfície somente-leitura: `core` (16, menos = o agente escolhe melhor), `full` (todas), ou uma lista separada por vírgula |
+| `MCP_TOOLS` | `core` | Ferramentas anunciadas na sessão de projeto. Escolha `core`, `full` ou uma lista de nomes separados por vírgula. |
 | `MCP_EXEC` | — | `1` adiciona as tools opt-in `exec_command`/`write_stdin`/`list_sessions` POR CIMA das somente-leitura (nunca as substitui). Só em projetos confiáveis |
 | `CODE_CONTEXT_EXPLORER_PROVIDER` / `_MODEL` / `_INFERENCE` | backend do enrich | Provider+modelo do sub-agente `agent_explore` (defina no painel). Limites: `MCP_EXPLORE_MAX_CALLS`/`_BUDGET`/`_TIMEOUT_MS` |
 | `MCP_DATA_DIR` | `~/.code-context` | Local do índice + `.env` global |
@@ -412,7 +432,7 @@ expõe. (A setting é experimental e só do VS Code; o agent mode não precisa d
 
 ---
 
-## Ferramentas expostas (somente leitura)
+## Ferramentas MCP
 
 **Comece por aqui:** `pack_context` (digest denso de uma tacada), `get_project_pulse`,
 `get_architecture`, `get_repo_map`.
@@ -421,6 +441,7 @@ expõe. (A setting é experimental e só do VS Code; o agent mode não precisa d
 |---|---|
 | Orientação | `pack_context`, `get_project_pulse`, `get_project_overview`, `get_project_stats`, `get_architecture`, `get_repo_map` |
 | Busca | `search`, `grep_code`, `search_by_kind`, `search_concepts`, `semantic_neighbors` |
+| Documentação | `rag_search_docs`, `rag_read_doc`, `rag_doc_outline` |
 | Arquivo / outline | `get_file_skeleton`, `get_file_structure`, `read_file`, `list_directory` |
 | Símbolos | `find_references`, `get_symbol_body`, `get_class_members`, `get_hierarchy`, `find_implementations`, `prepare_edit` |
 | Grafo | `get_dependencies`, `get_dependents` |
@@ -434,7 +455,7 @@ pequeno. Use `MCP_TOOLS=full` para a tabela inteira, ou `MCP_TOOLS=search,read_f
 `exec_command` / `write_stdin` / `list_sessions` — sessões de shell reais escopadas à raiz do projeto —
 **por cima** das tools somente-leitura (elas sempre coexistem; o exec nunca as substitui). Use só em
 projetos confiáveis.
-Todos os resultados são Markdown denso; use `--lang`/`--exclude-lang` (no search) para cortar ruído.
+A busca de código devolve Markdown. As ferramentas de documentação devolvem JSON com os dados da citação.
 
 ---
 

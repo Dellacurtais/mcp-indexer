@@ -82,8 +82,35 @@ code-context docs search manual "Como citar uma passagem?"
 
 O reranker começa desligado em código e documentação. Para ativar o cross-encoder local de código, use `code-context profile . e5 --reranker Xenova/bge-reranker-base`. Para um serviço remoto, acrescente `--reranker <modelo> --rerank-endpoint <url>` ao perfil. A troca apenas do reranker preserva o espaço vetorial.
 
+### OpenRouter e outros provedores
+
+O comando `probe` envia uma pergunta e duas passagens sintéticas sobre um cache e um botão. Ele mostra a passagem mais próxima no espaço de embeddings e a ordem devolvida pelo reranker. Cada etapa informa sua própria falha e o CLI sinaliza o erro ao processo chamador. O teste funciona sem projeto ou coleção.
+
+```powershell
+$perfil = @('openrouter', '--use-codestudio', '--model', 'nvidia/nemotron-3.5-embed-1b:free',
+  '--revision', '20261021', '--dimensions', '2048', '--protocol', 'input-type',
+  '--reranker', 'nvidia/nemotron-3.5-rerank-8b:free')
+code-context probe @perfil
+```
+
+Em 26 de novembro de 2026, as três chamadas reais ao OpenRouter retornaram HTTP 200. Os vetores das passagens e da pergunta tiveram 2.048 dimensões. O embedding e o reranker colocaram a passagem sobre cache em primeiro. O provedor informou 101 tokens no total e US$ 0. O embedding anterior `nvidia/nemotron-3-embed-1b:free` retornou HTTP 410 na mesma data. [Embedding NVIDIA 3.5](https://openrouter.ai/nvidia/nemotron-3.5-embed-1b:free) · [Reranker NVIDIA 3.5](https://openrouter.ai/nvidia/nemotron-3.5-rerank-8b:free)
+
+Para usar esse par no acervo escolhido, aplique os mesmos argumentos ao perfil. A indexação envia os trechos do projeto ou coleção ao serviço de embeddings. A busca semântica envia a pergunta e, com reranking ativo, também os textos candidatos ao reranker.
+
+```powershell
+code-context profile . @perfil
+code-context index .
+code-context docs profile manual @perfil
+code-context docs index manual
+code-context docs search manual "Como é feita a recuperação?" --mode hybrid
+```
+
+O perfil `openrouter` usa `OPENROUTER_API_KEY` por padrão. Com `--use-codestudio`, a aplicação consulta o provedor OpenRouter habilitado no catálogo local do CodeStudio em modo de leitura. O perfil guarda apenas a referência à conexão. O escopo dessa credencial são as rotas oficiais de embeddings e reranking do OpenRouter. Os IDs dos modelos são configuráveis. Omita `--reranker` para testar apenas os embeddings.
+
+Para outro provedor, use `remote --base-url <url>`. A base recebe os sufixos `/embeddings` e `/rerank`. As opções `--endpoint` e `--rerank-endpoint` aceitam rotas completas. `--key-env` identifica a credencial compartilhada e `--rerank-key-env` permite uma credencial própria para o reranker. `--dimensions` deve corresponder ao vetor devolvido e `--revision` identifica a versão do espaço no índice local. O protocolo `plain` envia texto puro, `e5` acrescenta os prefixos textuais e `input-type` envia o campo `input_type` com `query` ou `passage`. [Formato dos embeddings](https://openrouter.ai/docs/api/api-reference/embeddings/create-embeddings) · [Formato do reranking](https://openrouter.ai/docs/api/api-reference/rerank/create-rerank)
+
 ## Operação
 
 `code-context ui` abre o painel em loopback. Na aba **Documentação**, cadastre a fonte, selecione a coleção, indexe e consulte a cobertura. Uma pesquisa exibe a seção e a fonte. Clique no resultado para ler a passagem integral. `code-context docs status <coleção>` mostra também as fontes com erro. Para recuperar de uma desconexão, restabeleça o caminho ou site e execute novamente `docs index`.
 
-As perguntas bilíngues, os resultados de qualidade e o tempo observado até uma edição aparecer estão registrados na avaliação. [Avaliação reproduzível](avaliacao.md)
+A comparação no código do mcp-indexer e no manual do CodeStudio registra E5, Granite e Nemotron 3.5 com e sem reranker remoto. A avaliação inicial da arquitetura mede também o tempo até uma edição aparecer. [Resultados e condições de medição](avaliacao.md)
