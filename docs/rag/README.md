@@ -62,7 +62,14 @@ A migração 2 acrescenta o catálogo documental e os controles de geração ao 
 
 A reconstrução reaproveita vetores com chave e hash compatíveis quando o espaço de embeddings coincide. O SQLite grava em uma tabela vetorial própria da geração em construção. Uma transação confere revisão, contagem do catálogo e contagem física antes de publicar o novo ponteiro. A consulta usa o modelo da geração publicada. O modelo solicitado para a próxima geração aparece separadamente no status. Coletas concorrentes possuem tickets por fonte para impedir que uma leitura antiga substitua uma revisão mais recente.
 
-O modelo padrão é E5 multilíngue. O primeiro uso pode baixar os pesos. O cache local também permite trabalhar offline. Para Granite instalado em outra pasta, defina `MCP_GRANITE_MODEL_DIR`. Os perfis são configurados separadamente para projeto e coleção.
+No painel, abra **Projetos → Perfil de busca** para configurar o índice de código e **Documentação → Embeddings e reranking** para configurar a coleção selecionada. Salve o perfil e inicie a indexação na própria aba. O painel mostra o modelo publicado que está atendendo às consultas.
+
+O modelo padrão é E5 multilíngue. O primeiro uso pode baixar os pesos. O cache local também permite trabalhar offline. Para Granite instalado em outra pasta, defina `MCP_GRANITE_MODEL_DIR`. Os perfis são configurados separadamente para projeto e coleção. O modo `openai` usa a chave `OPENAI_API_KEY` e o endpoint oficial de embeddings. Exemplo de configuração pela CLI para um projeto com `text-embedding-3-small`.
+
+```sh
+code-context profile . openai --model text-embedding-3-small --revision v1 --dimensions 1536
+code-context index .
+```
 
 ```sh
 code-context docs profile manual granite

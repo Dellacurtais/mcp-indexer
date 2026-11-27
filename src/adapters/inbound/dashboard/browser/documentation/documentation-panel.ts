@@ -9,6 +9,7 @@ import type { DashboardClient } from '../http/dashboard-client.js';
 import type { DashboardPanel } from '../interfaces/dashboard-panel.js';
 import { bindAction, byId, errorMessage, feedback, valueOf } from '../utils/dom.js';
 import { bindForm } from '../utils/form.js';
+import { ProfileEditor } from '../retrieval/profile-editor.js';
 import { SourceForm } from './source-form.js';
 import { collectionCoverage, emptyCollection, passageButton } from './utils/collection-view.js';
 import { DOCUMENTATION_API } from './constants/documentation.js';
@@ -18,6 +19,7 @@ export class DocumentationPanel implements DashboardPanel {
   private readonly status = byId('doc-status');
   private readonly hits = byId('doc-hits');
   private readonly content = byId('doc-preview');
+  private readonly profile = new ProfileEditor(byId('doc-profile-fields'));
   private listRevision = 0;
   private selection = 0;
   private previewRevision = 0;
@@ -77,6 +79,7 @@ export class DocumentationPanel implements DashboardPanel {
   private async describe(): Promise<boolean> {
     const selection = ++this.selection;
     this.previewRevision++;
+    this.profile.clear();
     this.hits.replaceChildren();
     this.content.textContent = '';
     feedback(this.status, '');
@@ -89,12 +92,14 @@ export class DocumentationPanel implements DashboardPanel {
       return false;
     }
     coverage.textContent = 'Carregando…';
-    const result = await this.http.get<CollectionStatus>(this.collectionUrl).catch((error) => {
+    const url = this.collectionUrl;
+    const result = await this.http.get<CollectionStatus>(url).catch((error) => {
       if (selection === this.selection) this.showError(error);
       return undefined;
     });
     if (!result || selection !== this.selection) return false;
     coverage.replaceChildren(collectionCoverage(result));
+    this.profile.show({ status: result, save: (values) => this.http.post(url + '/profile', values) });
     return true;
   }
 
@@ -123,6 +128,7 @@ export class DocumentationPanel implements DashboardPanel {
     const selection = this.selection;
     const result = await this.http.post<DocSearchResult>(this.collectionUrl + '/search', {
       query: valueOf('doc-question'),
+      mode: valueOf('doc-search-mode'),
     });
     if (selection !== this.selection) return;
     this.previewRevision++;

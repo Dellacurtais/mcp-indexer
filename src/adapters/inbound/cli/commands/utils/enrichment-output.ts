@@ -9,7 +9,7 @@ export function printEnrichment(e: EnrichEvent): void {
       return log('nothing to enrich — all files are fresh (or below --min-lines).');
     case 'unconfigured':
       return log(
-        'enrichment provider not configured. Either:\n  • set CODE_CONTEXT_ANALYSIS=bedrock + AWS creds (optional --model / --inference), or\n  • set CODE_CONTEXT_ANALYSIS=copilot after `code-context login copilot`, or\n  • pass --mock to preview the pipeline offline (no AWS, no cost).',
+        'Choose an enrichment provider in the dashboard or set CODE_CONTEXT_ANALYSIS. Use --mock for an offline preview.',
       );
     case 'estimate':
       log(

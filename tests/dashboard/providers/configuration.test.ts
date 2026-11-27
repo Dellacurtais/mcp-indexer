@@ -14,7 +14,11 @@ test('settings routes mask managed secrets and preserve unmanaged assignments an
   const path = join(temporaryDirectory(t), '.env');
   const original =
     '# extension settings\r\nCUSTOM_TOKEN="private value"\r\nNOTES="one\r\nAWS_REGION=inside notes\r\nthree"\r\n';
-  writeFileSync(path, original + 'AWS_SECRET_ACCESS_KEY=stored\r\nAWS_REGION=old\r\n');
+  writeFileSync(
+    path,
+    original +
+      'AWS_SECRET_ACCESS_KEY=stored\r\nAWS_REGION=old\r\nOPENAI_API_KEY=fixture-ai\r\nOPENROUTER_API_KEY=fixture-router\r\nANTHROPIC_API_KEY=fixture-claude\r\n',
+  );
   if (process.platform !== 'win32') chmodSync(path, 0o640);
   const file = new DotenvSettingsFile(path, { AWS_SESSION_TOKEN: 'shell-only' });
   let invalidations = 0;
@@ -37,7 +41,14 @@ test('settings routes mask managed secrets and preserve unmanaged assignments an
   const read = await (await app.request('/config')).json();
   assert.deepEqual(read, {
     path,
-    values: { AWS_SECRET_ACCESS_KEY: '<set>', AWS_SESSION_TOKEN: '<set>', AWS_REGION: 'old' },
+    values: {
+      AWS_SECRET_ACCESS_KEY: '<set>',
+      AWS_SESSION_TOKEN: '<set>',
+      AWS_REGION: 'old',
+      OPENAI_API_KEY: '<set>',
+      OPENROUTER_API_KEY: '<set>',
+      ANTHROPIC_API_KEY: '<set>',
+    },
   });
   const saved = await request(
     JSON.stringify({ AWS_REGION: 'new', AWS_SECRET_ACCESS_KEY: '<set>', CUSTOM_TOKEN: 'overwrite' }),
@@ -48,6 +59,7 @@ test('settings routes mask managed secrets and preserve unmanaged assignments an
   const disk = readFileSync(path, 'utf8');
   assert.ok(disk.startsWith(original));
   assert.match(disk, /AWS_SECRET_ACCESS_KEY=stored/);
+  assert.match(disk, /OPENAI_API_KEY=fixture-ai/);
   assert.doesNotMatch(disk, /shell-only/);
   assert.equal(invalidations, 1);
   await request(JSON.stringify({ AWS_SECRET_ACCESS_KEY: '' }));

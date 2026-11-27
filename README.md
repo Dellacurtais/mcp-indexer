@@ -18,6 +18,15 @@ The CLI opens the dashboard at `http://127.0.0.1:7333` by default. If that port 
 
 In **Documentação**, choose **Arquivo ou pasta** for local material or **Site** to set the crawl depth and page limit. Select a collection to index it, link it to a project or read search results. Press `/` outside a field to focus code search. On phones, the five views are in the bottom navigation.
 
+## Connect models and use the dashboard
+
+- Under **Configuração → Chaves de API**, save your OpenRouter, OpenAI API or Anthropic API keys and select **Verificar chave**. Choose providers and models for **Enriquecimento** and **Explorer** independently. Run enrichment with `code-context enrich` and the Explorer through the `agent_explore` MCP tool.
+- Under **Configuração → ChatGPT pelo Codex**, select **Conectar conta ChatGPT**, open the OpenAI sign-in page and return after authorizing. Install Codex CLI and make `codex` available in your shell, or set `CODE_CONTEXT_CODEX_BINARY` to the executable path. Codex manages a separate session in `<MCP_DATA_DIR>/chatgpt-codex` and uses your account's access and limits.
+- Under **Projetos**, add a folder, set **Perfil de busca**, and select **Indexar**. Open **Busca** to find files and symbols by identifier or question.
+- Under **Documentação**, add files, folders or websites, choose a collection, configure **Embeddings e reranking**, and select **Indexar coleção**. Search and read passages in the same view.
+
+E5 and Granite run locally. OpenRouter and the OpenAI API provide remote embeddings. OpenRouter also supports a reranking model such as `nvidia/nemotron-3.5-rerank-8b:free`. Anthropic API and ChatGPT through Codex supply generation for enrichment and the Explorer. Remote embedding sends the indexed text to the selected provider. Generation costs are estimates. [Semantic profiles and index publication](docs/rag/README.md) · [Codex authentication](https://developers.openai.com/codex/auth)
+
 ## Search a repository and its manual
 
 In a second terminal at the root of this clone, index the code and the `docs/rag` collection. The default local E5 model may download weights on its first run.

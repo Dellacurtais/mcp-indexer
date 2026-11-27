@@ -71,14 +71,15 @@ export async function runCli(services: CliServices, argv: string[], entry: strin
 
   program
     .command('enrich')
-    .description(
-      'Optional LLM enrichment (AWS Bedrock): summarize + classify the most depended-on files. Opt-in, budgeted.',
-    )
+    .description('Optional LLM enrichment: summarize and classify the most depended-on files.')
     .argument('[root]', 'project root (default: current directory)')
     .option('--limit <n>', 'max files to enrich (default 100)')
     .option('--budget <usd>', 'max USD to spend (default $MCP_INDEX_BUDGET or 1.00)')
-    .option('--kind <kind>', 'analysis backend: bedrock | copilot | mock (default: $CODE_CONTEXT_ANALYSIS)')
-    .option('--model <id>', 'model id (Bedrock id, or a Copilot model like gpt-4o-mini)')
+    .option(
+      '--kind <kind>',
+      'analysis backend: bedrock | copilot | openrouter | openai | anthropic | chatgpt | mock (default: $CODE_CONTEXT_ANALYSIS)',
+    )
+    .option('--model <id>', 'model ID for the selected provider')
     .option('--inference', 'prepend the region inference-profile prefix (us./eu./apac.) to the model id')
     .option('--min-lines <n>', 'skip files shorter than N lines (default 8)')
     .option('--mock', 'alias for --kind mock (offline preview without AWS / cost)')
@@ -103,7 +104,7 @@ export async function runCli(services: CliServices, argv: string[], entry: strin
           limit: opts.limit ? Number(opts.limit) : undefined,
           budget: opts.budget ? Number(opts.budget) : undefined,
           model: opts.model,
-          inference: !!opts.inference,
+          inference: opts.inference,
           minLines: opts.minLines ? Number(opts.minLines) : undefined,
           kind: opts.kind ?? (opts.mock ? 'mock' : undefined),
           dryRun: !!opts.dryRun,

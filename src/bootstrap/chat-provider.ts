@@ -6,6 +6,9 @@ import type { ChatProvider } from '../application/ports/interfaces/chat-provider
 import type { CreateChatProviderOpts } from '../adapters/outbound/llm/interfaces/factory.js';
 import { SqliteCopilotAccount } from '../adapters/outbound/sqlite/copilot-account-repository.js';
 import type { ProviderStore } from '../adapters/outbound/sqlite/provider-store.js';
+import { isApiChatProvider } from '../domain/providers/utils/chat-providers.js';
+import { createApiChatProvider } from './api-chat-provider.js';
+import { createChatGptProvider } from './chatgpt-provider.js';
 import { CopilotAccess } from '../application/providers/copilot-access.js';
 
 const bedrockRuntimes = new BedrockRuntimePool();
@@ -17,11 +20,13 @@ export function createCopilotChat(store: ProviderStore, model?: string): Copilot
 
 export function createChatProvider(store: ProviderStore, opts: CreateChatProviderOpts): ChatProvider {
   const kind = (opts.kind ?? opts.providerId ?? '').toLowerCase();
+  if (isApiChatProvider(kind)) return createApiChatProvider(kind, opts.model);
+  if (kind === 'chatgpt') return createChatGptProvider(opts.model);
   if (kind === 'copilot') return createCopilotChat(store, opts.model);
   if (kind === 'bedrock')
     return new BedrockChatProvider(
       { model: opts.model, inference: opts.inference, region: opts.region },
       bedrockRuntimes,
     );
-  throw new Error('unknown chat provider kind: ' + (kind || '(none)') + " (expected 'copilot' or 'bedrock')");
+  throw new Error('Unknown chat provider: ' + (kind || '(none)'));
 }

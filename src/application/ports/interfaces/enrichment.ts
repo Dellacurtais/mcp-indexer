@@ -39,8 +39,7 @@ export interface EnrichmentWorkspace {
   store: EnrichmentStore;
   provider(options: EnrichOpts): AnalysisProvider | null;
   read(path: string): string;
-  estimate(model: string): { inPerMTok: number; outPerMTok: number };
-  defaultModel: string;
+  estimate(options: EnrichOpts): { model: string; price: { inPerMTok: number; outPerMTok: number } };
   defaultBudget: number;
   close(): Promise<void>;
 }

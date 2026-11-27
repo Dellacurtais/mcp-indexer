@@ -1,4 +1,5 @@
 import type { DashboardClient } from '../http/dashboard-client.js';
+import type { ProfileStatus } from '../../routes/interfaces/profile.js';
 import { PROJECTS_API } from './constants/projects.js';
 import type { ProjectSummary, ProjectStatus } from '../../routes/interfaces/projects.js';
 
@@ -16,6 +17,14 @@ export class ProjectsApi {
 
   status(id: number): Promise<ProjectStatus> {
     return this.http.get(PROJECTS_API + '/' + id + '/status');
+  }
+
+  profile(id: number): Promise<ProfileStatus> {
+    return this.http.get(PROJECTS_API + '/' + id + '/profile');
+  }
+
+  configureProfile(id: number, values: Record<string, unknown>): Promise<unknown> {
+    return this.http.post(PROJECTS_API + '/' + id + '/profile', values);
   }
 
   startIndex(id: number): Promise<{ runId: string }> {

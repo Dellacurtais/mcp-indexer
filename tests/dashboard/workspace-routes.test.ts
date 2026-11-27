@@ -48,6 +48,19 @@ test('project and documentation routes share the database, preserve the HTTP sha
   const status = await (await app.request('/api/projects/' + registration.project.id + '/status')).json();
   assert.deepEqual(status.project, registration.project);
   assert.deepEqual(status.coverage.files, { embedded: 0, total: 0 });
+  const projectProfileUrl = 'projects/' + registration.project.id + '/profile';
+  const profile = { profile: 'openai', model: 'text-embedding-3-small', revision: 'test', dimensions: 1536 };
+  assert.equal((await post(projectProfileUrl, profile, 'https://other.invalid')).status, 403);
+  assert.equal(
+    (await post(projectProfileUrl, { ...profile, endpoint: 'https://other.invalid/embeddings' })).status,
+    400,
+  );
+  const savedProfile = await (await post(projectProfileUrl, profile)).json();
+  assert.equal(savedProfile.endpoint, 'https://api.openai.com/v1/embeddings');
+  assert.equal(savedProfile.keyEnv, 'OPENAI_API_KEY');
+  assert.equal(savedProfile.protocol, 'plain');
+  assert.deepEqual(await (await app.request('/api/' + projectProfileUrl)).json(), { profile: savedProfile });
+  assert.equal((await post('projects/987/profile', profile)).status, 404);
   assert.equal((await app.request('/api/projects/987/status')).status, 404);
   assert.equal((await app.request('/api/projects/NaN/status')).status, 400);
   assert.deepEqual(

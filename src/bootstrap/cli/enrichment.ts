@@ -15,8 +15,15 @@ export function createEnrichment() {
       name: opened.project.name,
       store: new SqliteEnrichmentStore(opened.db, opened.project.id),
       read: (path) => files.read(root, path),
-      estimate: priceFor,
-      defaultModel: process.env.CODE_CONTEXT_ANALYSIS_MODEL ?? 'amazon.titan-text-express-v1',
+      estimate: (options) => {
+        const provider = createAnalysisService({ ...options, store: opened.providerStore });
+        const model =
+          provider?.model ??
+          options.model ??
+          process.env.CODE_CONTEXT_ANALYSIS_MODEL ??
+          'amazon.titan-text-express-v1';
+        return { model, price: provider?.price() ?? priceFor(model) };
+      },
       defaultBudget: Number(process.env.MCP_INDEX_BUDGET ?? '1'),
       provider: (options) => createAnalysisService({ ...options, store: opened.providerStore }),
       close: () => opened.close(),

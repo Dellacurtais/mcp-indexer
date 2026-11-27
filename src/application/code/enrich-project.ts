@@ -27,8 +27,7 @@ export class EnrichProject implements EnrichActions {
         .slice(0, limit);
       if (!targets.length) return emit({ type: 'empty' });
       if (opts.dryRun) {
-        const model = opts.model ?? w.defaultModel,
-          price = w.estimate(model);
+        const { model, price } = w.estimate(opts);
         const tokens = targets.reduce((sum, t) => sum + Math.min(t.line_count * 50, MAX_CHARS) / 4 + 90, 0);
         return emit({
           type: 'estimate',

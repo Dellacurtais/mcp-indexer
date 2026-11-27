@@ -5,7 +5,10 @@ import { InspectBedrock } from '../application/providers/bedrock-diagnostics.js'
 import { CopilotAccess } from '../application/providers/copilot-access.js';
 import { CopilotDeviceLogin } from '../application/providers/copilot-device-login.js';
 import { ManageCopilotAccount } from '../application/providers/manage-copilot-account.js';
-import { AwsEnvironmentSettings } from '../adapters/outbound/config/aws-environment-settings.js';
+import { RuntimeEnvironmentSettings } from '../adapters/outbound/config/runtime-environment-settings.js';
+import { ProviderApiTransport } from '../adapters/outbound/llm/api/api-transport.js';
+import { ApiModelCatalog } from '../adapters/outbound/llm/api/model-catalog.js';
+import { createChatGptAccount } from './chatgpt-provider.js';
 import { DotenvSettingsFile } from '../adapters/outbound/config/dotenv-settings-file.js';
 import { INHERITED_SETTINGS } from '../adapters/outbound/config/constants/startup-environment.js';
 import { mcpDataDir } from '../adapters/outbound/config/utils/data-directory.js';
@@ -29,11 +32,13 @@ export function createCopilotServices() {
 
 export function createProviderServices() {
   const file = new DotenvSettingsFile(join(mcpDataDir(), '.env'), INHERITED_SETTINGS);
-  const settings = new AwsEnvironmentSettings(file, INHERITED_SETTINGS, process.env);
+  const settings = new RuntimeEnvironmentSettings(file, INHERITED_SETTINGS, process.env);
   const gateway = new BedrockModelGateway();
   return {
     settings: new ManageSettings(settings, gateway),
     bedrock: new InspectBedrock(settings, gateway, process.env.AWS_DEFAULT_REGION || DEFAULT_BEDROCK_REGION),
+    catalog: new ApiModelCatalog((provider) => new ProviderApiTransport(provider)),
+    chatgpt: createChatGptAccount(),
     ...createCopilotServices(),
   };
 }

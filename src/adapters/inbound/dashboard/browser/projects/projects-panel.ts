@@ -2,6 +2,7 @@ import type { DashboardPanel } from '../interfaces/dashboard-panel.js';
 import { bindForm } from '../utils/form.js';
 import { bindAction, byId, errorMessage, node } from '../utils/dom.js';
 import type { ProjectSummary } from '../../routes/interfaces/projects.js';
+import { ProjectProfilePanel } from './project-profile-panel.js';
 import { ProjectIndexMonitor } from './project-index-monitor.js';
 import type { ProjectsApi } from './projects-api.js';
 import { projectCoverage, projectSummary } from './utils/project-summary.js';
@@ -12,9 +13,11 @@ export class ProjectsPanel implements DashboardPanel {
   private readonly path = byId<HTMLInputElement>('new-project-path');
   private readonly addError = byId('add-project-error');
   private readonly index: ProjectIndexMonitor;
+  private readonly profiles: ProjectProfilePanel;
   private revision = 0;
 
   constructor(private readonly projects: ProjectsApi) {
+    this.profiles = new ProjectProfilePanel(projects);
     this.index = new ProjectIndexMonitor(
       projects,
       () => void this.activate().catch((e) => this.showError(e)),
@@ -110,7 +113,9 @@ export class ProjectsPanel implements DashboardPanel {
       },
     );
     index.addEventListener('click', () => void this.index.open(project.id));
-    buttons.append(status, index);
+    const profile = node('button', 'ghost btn-profile', 'Perfil de busca');
+    profile.addEventListener('click', () => void this.profiles.show(project));
+    buttons.append(status, profile, index);
     const icon = node('span', 'project-icon');
     icon.setAttribute('aria-hidden', 'true');
     icon.append(node('span', 'icon i-folder'));

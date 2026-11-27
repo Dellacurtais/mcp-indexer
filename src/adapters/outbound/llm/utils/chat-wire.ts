@@ -2,7 +2,7 @@ import type {
   ChatMessage,
   FinishReason,
   ToolSpec,
-} from '../../../../../application/ports/interfaces/chat-provider.js';
+} from '../../../../application/ports/interfaces/chat-provider.js';
 
 export function safeJsonParse(s: string | undefined): Record<string, unknown> {
   if (!s) return {};
@@ -14,12 +14,6 @@ export function safeJsonParse(s: string | undefined): Record<string, unknown> {
   }
 }
 
-export function isUnsupportedApi(msg: string): boolean {
-  return /unsupported_api_for_model|not accessible via the \/chat\/completions|use the \/responses/i.test(
-    msg,
-  );
-}
-
 export function mapFinish(reason: string | undefined, hasToolCalls: boolean): FinishReason {
   if (hasToolCalls) return 'tool_calls';
   if (reason === 'length' || reason === 'max_output_tokens' || reason === 'incomplete') return 'length';
@@ -27,13 +21,16 @@ export function mapFinish(reason: string | undefined, hasToolCalls: boolean): Fi
   return 'other';
 }
 
-export function toChatMessages(messages: ChatMessage[]): unknown[] {
+export function toChatMessages(messages: ChatMessage[], provider?: 'openrouter'): unknown[] {
   return messages.map((m) => {
     if (m.role === 'tool') return { role: 'tool', tool_call_id: m.toolCallId, content: m.content };
     if (m.role === 'assistant' && m.toolCalls && m.toolCalls.length) {
       return {
         role: 'assistant',
         content: m.content || '',
+        ...(provider && m.providerContext?.provider === provider
+          ? { reasoning_details: m.providerContext.items }
+          : {}),
         tool_calls: m.toolCalls.map((tc) => ({
           id: tc.id,
           type: 'function',
@@ -51,7 +48,7 @@ export const toChatTool = (s: ToolSpec): unknown => ({
 });
 
 /** Map our messages into Responses `input` items (function calls/outputs are flat items). */
-export function toResponsesInput(messages: ChatMessage[]): unknown[] {
+export function toResponsesInput(messages: ChatMessage[], provider?: 'openai'): unknown[] {
   const input: unknown[] = [];
   for (const m of messages) {
     if (m.role === 'tool') {
@@ -59,6 +56,10 @@ export function toResponsesInput(messages: ChatMessage[]): unknown[] {
       continue;
     }
     if (m.role === 'assistant' && m.toolCalls && m.toolCalls.length) {
+      if (provider && m.providerContext?.provider === provider) {
+        input.push(...m.providerContext.items);
+        continue;
+      }
       if (m.content && m.content.trim()) input.push({ role: 'assistant', content: m.content });
       for (const tc of m.toolCalls) {
         input.push({
@@ -75,7 +76,7 @@ export function toResponsesInput(messages: ChatMessage[]): unknown[] {
   return input;
 }
 
-export const toResponsesTool = (s: ToolSpec): unknown => ({
+export const toResponsesTool = (s: ToolSpec) => ({
   type: 'function',
   name: s.name,
   description: s.description,

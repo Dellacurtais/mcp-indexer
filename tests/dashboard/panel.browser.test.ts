@@ -30,6 +30,13 @@ test('projects register a folder, receive indexing events and search the resulti
   const row = page.locator('.project-row', { hasText: 'Frontend & docs' });
   await row.getByRole('button', { name: 'Ver cobertura' }).click();
   await waitText(page, '.project-row .stats', 'arquivos 0%');
+  await row.getByRole('button', { name: 'Perfil de busca' }).click();
+  const editor = page.locator('#project-profile-fields');
+  await editor.locator('select[name=profile]').selectOption('openai');
+  assert.equal(await editor.locator('[name=dimensions]').inputValue(), '1536');
+  await editor.getByRole('button', { name: 'Salvar perfil' }).click();
+  await waitText(page, '#project-profile-fields [data-profile-status]', 'Perfil salvo');
+  await page.click('#close-project-profile');
   // Exercise the real child process and event stream with offline structural indexing.
   await page.route('**/api/projects/*/index', async (route) => {
     assert.deepEqual(route.request().postDataJSON(), {});
@@ -64,6 +71,13 @@ test('documentation registers, indexes, links, searches and reads the selected c
   await page.fill('#doc-source', dashboard.workspace.docs);
   await page.click('#doc-add');
   await waitText(page, '#doc-coverage', pathToFileURL(dashboard.workspace.docs).href);
+  await page.locator('#doc-actions summary').click();
+  const profile = page.locator('#doc-profile-fields');
+  await profile.locator('select[name=profile]').selectOption('openrouter');
+  assert.equal(await profile.locator('[name=dimensions]').inputValue(), '2048');
+  await profile.getByRole('button', { name: 'Salvar perfil' }).click();
+  await waitText(page, '#doc-profile-fields [data-profile-status]', 'Perfil salvo');
+  // Route embedding requests to the offline embedding fixture for the real index and query.
   await dashboard.runCli(
     'docs',
     'profile',
@@ -151,7 +165,7 @@ test('configuration saves model choices and keeps stored credentials when other 
   assert.equal(updates.AWS_SESSION_TOKEN, undefined);
   assert.equal(updates.CODE_CONTEXT_ANALYSIS_INFERENCE, '1');
   assert.equal(updates.CODE_CONTEXT_EXPLORER_MODEL, 'regional');
-  await waitText(page, '#config-save-result', 'salvo');
+  await waitText(page, '#config-save-result', 'Configuração salva.');
   available = false;
   await page.click('#btn-refresh-models');
   await waitText(page, '#models-status', 'Catálogo indisponível');
@@ -309,4 +323,81 @@ test('all five views fit desktop and mobile, and source type and search shortcut
     assert.equal(await page.locator('#search-query').inputValue(), 'parse/path');
     await page.locator('#search-query').fill('');
   }
+});
+
+test('configuration persists independent API keys and models and presents the ChatGPT login flow', async (t) => {
+  const page = await dashboard.page(t);
+  const models = [{ id: 'example/model', label: 'Example Model' }];
+  await page.route('**/api/providers/*/models', (route) => route.fulfill({ json: { models } }));
+  let connected = false;
+  let pending = false;
+  const pendingState = {
+    status: 'pending',
+    authorizationUrl: 'https://auth.openai.com/authorize?browser-fixture=1',
+  };
+  await page.route('**/api/chatgpt/**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/login/start')) {
+      pending = true;
+      return route.fulfill({ json: pendingState });
+    }
+    if (url.pathname.endsWith('/login/cancel') || url.pathname.endsWith('/logout')) {
+      connected = pending = false;
+      return route.fulfill({ json: { status: 'disconnected' } });
+    }
+    if (url.pathname.endsWith('/models')) return route.fulfill({ json: { models } });
+    return route.fulfill({
+      json: connected
+        ? { status: 'connected', plan: 'plus' }
+        : pending
+          ? pendingState
+          : { status: 'disconnected' },
+    });
+  });
+  await page.goto(dashboard.url + '/#config');
+  await waitText(page, '#env-path', dashboard.settings);
+  await page.fill('#openai-api-key', 'fixture-openai-browser');
+  await page.fill('#openrouter-api-key', 'fixture-router-browser');
+  await page.fill('#anthropic-api-key', 'fixture-anthropic-browser');
+  await page.selectOption('#enrich-provider', 'openrouter');
+  await waitText(page, '#models-status', 'Escolha um modelo');
+  await page.fill('#enrich-model-id', 'openrouter/custom-model');
+  await page.selectOption('#explorer-provider', 'anthropic');
+  await page.locator('#explorer-model-id').waitFor();
+  await page.fill('#explorer-model-id', 'claude-example');
+  await page.click('#btn-save-config');
+  await waitText(page, '#config-save-result', 'Configuração salva.');
+  const settings = readFileSync(dashboard.settings, 'utf8');
+  assert.match(settings, /^OPENAI_API_KEY=fixture-openai-browser$/m);
+  assert.match(settings, /^OPENROUTER_API_KEY=fixture-router-browser$/m);
+  assert.match(settings, /^ANTHROPIC_API_KEY=fixture-anthropic-browser$/m);
+  assert.match(settings, /^CODE_CONTEXT_ANALYSIS_MODEL=openrouter\/custom-model$/m);
+  assert.match(settings, /^CODE_CONTEXT_EXPLORER_MODEL=claude-example$/m);
+  for (const name of ['openrouter', 'openai', 'anthropic']) {
+    assert.equal(await page.inputValue('#' + name + '-api-key'), '');
+    assert.equal(
+      await page.locator('#' + name + '-api-key').getAttribute('placeholder'),
+      'Chave configurada',
+    );
+    await page.click('#' + name + '-key-test');
+    await waitText(page, '#' + name + '-key-status', 'Conexão verificada');
+  }
+  await page.click('#openai-key-remove');
+  await page.click('#btn-save-config');
+  await waitText(page, '#config-save-result', 'Configuração salva.');
+  assert.doesNotMatch(readFileSync(dashboard.settings, 'utf8'), /^OPENAI_API_KEY=/m);
+
+  await page.click('#btn-chatgpt-connect');
+  await page.locator('#chatgpt-auth-url').waitFor();
+  assert.equal(await page.locator('#chatgpt-auth-url').getAttribute('href'), pendingState.authorizationUrl);
+  await page.click('#btn-chatgpt-cancel');
+  await waitText(page, '#chatgpt-state', 'Conta desconectada');
+  await page.click('#btn-chatgpt-connect');
+  await page.locator('#chatgpt-auth-url').waitFor();
+  connected = true;
+  await waitText(page, '#chatgpt-state', 'Conectado · plus');
+  await page.selectOption('#explorer-provider', 'chatgpt');
+  await page.locator('#explorer-model-id-list option[value="example/model"]').waitFor({ state: 'attached' });
+  await page.click('#btn-chatgpt-disconnect');
+  await waitText(page, '#chatgpt-state', 'Conta desconectada');
 });

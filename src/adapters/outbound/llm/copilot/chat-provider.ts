@@ -7,18 +7,18 @@ import type {
   ChatUsage,
   ToolCall,
 } from '../../../../application/ports/interfaces/chat-provider.js';
+import { isUnsupportedApi } from './utils/unsupported-api.js';
 import { responsesOnly } from './constants/chat-provider.js';
 import type { OpenAIResponse, ResponsesResponse } from './interfaces/chat-provider.js';
 import { copilotHeaders } from './utils/headers.js';
 import {
-  isUnsupportedApi,
   mapFinish,
   safeJsonParse,
   toChatMessages,
   toChatTool,
   toResponsesInput,
   toResponsesTool,
-} from './utils/chat-provider.js';
+} from '../utils/chat-wire.js';
 
 export class CopilotChatProvider implements ChatProvider {
   readonly name = 'copilot';

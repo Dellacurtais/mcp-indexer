@@ -1,5 +1,6 @@
 import type { SemanticProfile } from '../../../domain/retrieval/profiles.js';
-import { REMOTE_MODEL_TIMEOUT_MS } from './constants/remote-inference.js';
+import { OPENAI_BASE_URL } from '../../../domain/retrieval/constants/openai.js';
+import { OPENAI_DIMENSION_MODEL_PREFIX, REMOTE_MODEL_TIMEOUT_MS } from './constants/remote-inference.js';
 import type { EmbeddingResponse, RerankingResponse } from './interfaces/remote-inference.js';
 import { CodeStudioOpenRouterConnection } from '../sqlite/codestudio-openrouter-connection.js';
 
@@ -32,6 +33,10 @@ export class RemoteProfileModels {
     const response = await this.request<EmbeddingResponse>(profile, profile.endpoint!, profile.keyEnv, {
       model: profile.model,
       input: inputs,
+      ...(profile.endpoint === OPENAI_BASE_URL + '/embeddings' &&
+      profile.model.startsWith(OPENAI_DIMENSION_MODEL_PREFIX)
+        ? { dimensions: profile.dimensions }
+        : {}),
       ...(profile.protocol === 'input-type' ? { input_type: query ? 'query' : 'passage' } : {}),
     });
     if (!Array.isArray(response?.data) || response.data.length !== inputs.length)

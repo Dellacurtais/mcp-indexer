@@ -29,11 +29,18 @@ export interface ToolCall {
   arguments: Record<string, unknown>;
 }
 
+export interface ProviderContext {
+  provider: string;
+  items: unknown[];
+}
+
 export interface ChatMessage {
   role: ChatRole;
   content: string;
   /** assistant turn requesting tools */
   toolCalls?: ToolCall[];
+  /** Opaque assistant state for providers that require replay with tool outputs. */
+  providerContext?: ProviderContext;
   /** role:'tool' — which call this answers */
   toolCallId?: string;
   /** role:'tool' — the tool name (Bedrock needs it; harmless for OpenAI) */
@@ -59,6 +66,7 @@ export type FinishReason = 'stop' | 'tool_calls' | 'length' | 'other';
 export interface ChatResult {
   text: string;
   toolCalls?: ToolCall[];
+  providerContext?: ProviderContext;
   usage: ChatUsage;
   finishReason: FinishReason;
 }

@@ -18,6 +18,15 @@ O comando abre o painel em `http://127.0.0.1:7333` por padrão. Se essa porta es
 
 Em **Documentação**, escolha **Arquivo ou pasta** para material local ou **Site** para definir a profundidade e o limite de páginas. Selecione uma coleção para indexar, vincular a um projeto ou ler as passagens encontradas. Pressione `/` fora de um campo para ir à busca de código. No celular, as cinco áreas ficam na barra inferior.
 
+## Conectar modelos e operar pelo painel
+
+- Em **Configuração → Chaves de API**, salve as chaves de OpenRouter, OpenAI API ou Anthropic API e use **Verificar chave**. Escolha os provedores e modelos de **Enriquecimento** e **Explorer** separadamente. O enriquecimento roda com `code-context enrich` e o Explorer com `agent_explore` no cliente MCP.
+- Em **Configuração → ChatGPT pelo Codex**, clique em **Conectar conta ChatGPT**, abra o login da OpenAI e volte ao painel após autorizar. O Codex CLI precisa estar instalado e acessível pelo comando `codex`. Também é possível definir `CODE_CONTEXT_CODEX_BINARY` com o caminho do executável. A sessão é gerenciada pelo Codex em `<MCP_DATA_DIR>/chatgpt-codex` e usa o acesso e os limites da conta.
+- Em **Projetos**, adicione a pasta, ajuste **Perfil de busca** e clique em **Indexar**. A aba **Busca** consulta arquivos e símbolos do projeto por identificador ou pergunta.
+- Em **Documentação**, cadastre arquivos, pastas ou sites, escolha a coleção, ajuste **Embeddings e reranking** e clique em **Indexar coleção**. A busca e a leitura das passagens ficam na mesma aba.
+
+O painel oferece E5 e Granite locais e embeddings remotos de OpenRouter e OpenAI API. O OpenRouter também aceita um modelo de reranking, como `nvidia/nemotron-3.5-rerank-8b:free`. Anthropic API e ChatGPT pelo Codex entram como provedores de geração no enriquecimento e no Explorer. Ao indexar com embeddings remotos, os trechos do projeto ou da coleção seguem para o provedor escolhido. Os custos mostrados para geração são estimativas. [Perfis e publicação de índices](docs/rag/README.md) · [Login do Codex](https://developers.openai.com/codex/auth)
+
 ## Pesquisar no repositório e no manual
 
 Em outro terminal na raiz do clone, indexe o código e a coleção `docs/rag`. O E5 local pode baixar os pesos na primeira execução.

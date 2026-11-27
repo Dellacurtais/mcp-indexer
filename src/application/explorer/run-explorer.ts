@@ -124,7 +124,12 @@ export async function runExplorer(
       return done(report, 'final');
     }
 
-    messages.push({ role: 'assistant', content: res.text, toolCalls: res.toolCalls });
+    messages.push({
+      role: 'assistant',
+      content: res.text,
+      toolCalls: res.toolCalls,
+      providerContext: res.providerContext,
+    });
 
     for (const tc of res.toolCalls) {
       calls++;
