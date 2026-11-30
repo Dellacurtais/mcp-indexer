@@ -1,0 +1,82 @@
+[
+  [
+    "src/shared/utils/sliding-window.ts",
+    "slidingWindows",
+    "Como trechos de uma função longa ganham janelas sobrepostas?"
+  ],
+  [
+    "src/shared/utils/idle-disposer.ts",
+    "createIdleResource",
+    "Where is a shared resource released after an idle interval without interrupting users?"
+  ],
+  [
+    "src/indexer/search/planner.ts",
+    "planQuery",
+    "Quem escolhe a estratégia de busca para uma pergunta ou identificador?"
+  ],
+  [
+    "src/services/services/project-index/dirty-queue.ts",
+    "DirtyQueue",
+    "Where are changed paths coalesced before draining index updates?"
+  ],
+  [
+    "src/services/services/project-index/project-mutex.ts",
+    "KeyedMutex",
+    "Como serializar tarefas de um projeto mantendo os outros projetos livres?"
+  ],
+  [
+    "src/shared/utils/fs-canonical.ts",
+    "absToRelCanonical",
+    "How are absolute and relative filesystem paths normalized across platforms?"
+  ],
+  [
+    "src/shared/utils/package-managers.ts",
+    "parsePackageManagers",
+    "Onde o projeto lê e grava o gerenciador de pacotes de cada linguagem?"
+  ],
+  [
+    "src/shared/utils/map-with-concurrency.ts",
+    "mapWithConcurrency",
+    "How can an async operation map over inputs with a limited number of workers?"
+  ],
+  [
+    "src/shared/utils/token-budget.ts",
+    "truncateToTokens",
+    "Onde o texto é encurtado para caber no orçamento de tokens?"
+  ],
+  [
+    "src/indexer/search/model-cache.ts",
+    "resolveModelCacheDir",
+    "Where are downloaded embedding model files cached on disk?"
+  ],
+  [
+    "src/shared/utils/language-id.ts",
+    "languageIdForPath",
+    "Como a extensão de um arquivo determina sua linguagem?"
+  ],
+  [
+    "src/indexer/search/graph-expansion-source.ts",
+    "expandGraph",
+    "How do dependencies add neighboring files to the pool of search results?"
+  ],
+  [
+    "src/indexer/search/content-grep.ts",
+    "buildContentMatchQuery",
+    "Como converter um padrão de grep em termos aceitos na busca textual?"
+  ],
+  [
+    "src/store/provider/catalog-etag.ts",
+    "get",
+    "Where does the provider persist the catalog ETag used for refresh?"
+  ],
+  [
+    "src/reducers/runner/output-caps.ts",
+    "parseToolOutputCapLevel",
+    "Como os níveis de saída limitam o volume retornado pelas ferramentas?"
+  ],
+  [
+    "src/indexer/indexer/scanner-ignore.ts",
+    "buildScannerIgnore",
+    "How are generated directories pruned when scanning a repository?"
+  ]
+]

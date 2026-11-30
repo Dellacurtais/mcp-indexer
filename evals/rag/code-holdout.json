@@ -1,0 +1,42 @@
+[
+  [
+    "src/shared/utils/sliding-window.ts",
+    "slidingWindows",
+    "Where is overlap preserved between consecutive chunks of a long string?"
+  ],
+  [
+    "src/shared/utils/idle-disposer.ts",
+    "createIdleResource",
+    "Como descartar o modelo depois que todos os usuários liberam o recurso?"
+  ],
+  [
+    "src/services/services/project-index/dirty-queue.ts",
+    "DirtyQueue",
+    "Onde são agrupadas notificações duplicadas sobre um caminho que mudou?"
+  ],
+  [
+    "src/services/services/project-index/project-mutex.ts",
+    "KeyedMutex",
+    "How are operations on each workspace serialized while other workspaces proceed?"
+  ],
+  [
+    "src/indexer/search/model-cache.ts",
+    "resolveModelCacheDir",
+    "Qual diretório guarda os pesos ONNX baixados?"
+  ],
+  [
+    "src/shared/utils/map-with-concurrency.ts",
+    "mapWithConcurrency",
+    "Onde o trabalho assíncrono respeita um teto de tarefas simultâneas?"
+  ],
+  [
+    "src/shared/utils/token-budget.ts",
+    "truncateToTokens",
+    "Which utility shortens long text supplied to a language model?"
+  ],
+  [
+    "src/shared/utils/fs-canonical.ts",
+    "absToRelCanonical",
+    "Onde transformar um caminho absoluto num caminho relativo ao repositório?"
+  ]
+]

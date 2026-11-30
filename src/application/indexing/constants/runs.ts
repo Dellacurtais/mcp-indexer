@@ -1,0 +1,2 @@
+export const INDEX_EVENT_LIMIT = 64;
+export const COMPLETED_RUN_RETENTION_MS = 60000;

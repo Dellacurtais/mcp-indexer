@@ -1,0 +1,1 @@
+export const STRUCTURAL_YIELD_EVERY = 50;

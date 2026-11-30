@@ -1,3 +1,4 @@
+import { DEFAULT_EMBEDDING_MODEL } from './constants/seed.js';
 /**
  * Seed the embedding + vector-store defaults.
  *
@@ -9,12 +10,9 @@
  * which case whatever the store seeded from env (Cloudflare / Qdrant / Pinecone)
  * stays the default and local is added only as a fallback.
  */
-import type { CodeIndexDB } from '@ctx/store/db.js';
-import * as embedding from '@ctx/store/provider/embedding.js';
-import * as vectorStore from '@ctx/store/provider/vector-store.js';
-
-const DEFAULT_EMBEDDING_MODEL =
-  process.env.MCP_EMBEDDING_MODEL?.trim() || 'Xenova/multilingual-e5-small';
+import type { CodeIndexDB } from '../adapters/outbound/sqlite/db.js';
+import * as embedding from '../adapters/outbound/sqlite/provider/embedding.js';
+import * as vectorStore from '../adapters/outbound/sqlite/provider/vector-store.js';
 
 function upsertLocalEmbedding(raw: ReturnType<CodeIndexDB['raw']>, isDefault: boolean): void {
   embedding.upsert(raw, {

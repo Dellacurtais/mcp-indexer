@@ -1,30 +1,86 @@
-# code-context
+# mcp-indexer
 
-[English](README.md) · **Português (pt-BR)**
+[English](README.md) · **Português**
 
-Um **servidor de contexto de código** local e offline que indexa um repositório e expõe
-ferramentas densas de recuperação de código para assistentes de IA via **Model Context Protocol
-(MCP)**. Ele deixa o **GitHub Copilot** (VS Code *e* JetBrains/IntelliJ, modo agente) mais
-inteligente e mais barato, dando a ele recuperação de alto sinal e econômica em tokens sobre o seu
-código — assim o agente para de ler arquivos inteiros pra adivinhar e fundamenta o trabalho no
-índice.
+O `mcp-indexer` oferece a CLI `code-context`, um painel local e um servidor MCP para pesquisar código e documentação. Cada símbolo aponta para arquivo e linha. Cada passagem documental aponta para a seção e a fonte, com página ou âncora quando disponível.
 
-- **Busca híbrida** — FTS5/BM25 (léxico) + sqlite-vec KNN (semântico) combinados via RRF e um
-  reranker cross-encoder local, sobre uma camada estrutural de símbolos (tree-sitter).
-- **Offline e sem chave** — embeddings ONNX locais (Xenova) + sqlite-vec. Nenhuma API key.
-- **Economia de tokens** — todo resultado passa por smart-reducers determinísticos e limites de
-  saída, os resultados são Markdown denso (sem boilerplate de JSON) e o nome do projeto é injetado
-  no servidor, então o agente nunca precisa fornecê-lo.
-- **Somente leitura** — uma superfície de recuperação curada; o assistente mantém o próprio loop
-  de edição/execução.
-- **Enriquecimento pago opcional** — um passo opt-in e orçado via AWS Bedrock adiciona resumos de
-  arquivo e camadas de arquitetura verificadas onde mais importa. Desligado por padrão; o núcleo é
-  100% local.
+## Abrir o painel
+
+Na raiz do clone, use Node.js 22 e pnpm 10.22.0.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+node dist/cli/index.js ui
+```
+
+O comando abre o painel em `http://127.0.0.1:7333` por padrão. Se essa porta estiver ocupada, use `node dist/cli/index.js ui --port 7334`. Abra **Projetos** para cadastrar um repositório ou **Documentação** para adicionar um manual. Mantenha o processo em execução enquanto usar o painel.
+
+Em **Documentação**, escolha **Arquivo ou pasta** para material local ou **Site** para definir a profundidade e o limite de páginas. Selecione uma coleção para indexar, vincular a um projeto ou ler as passagens encontradas. Pressione `/` fora de um campo para ir à busca de código. No celular, as cinco áreas ficam na barra inferior.
+
+## Conectar modelos e operar pelo painel
+
+- Em **Configuração → Chaves de API**, salve as chaves de OpenRouter, OpenAI API ou Anthropic API e use **Verificar chave**. Escolha os provedores e modelos de **Enriquecimento** e **Explorer** separadamente. O enriquecimento roda com `code-context enrich` e o Explorer com `agent_explore` no cliente MCP.
+- Em **Configuração → ChatGPT pelo Codex**, clique em **Conectar conta ChatGPT**, abra o login da OpenAI e volte ao painel após autorizar. O Codex CLI precisa estar instalado e acessível pelo comando `codex`. Também é possível definir `CODE_CONTEXT_CODEX_BINARY` com o caminho do executável. A sessão é gerenciada pelo Codex em `<MCP_DATA_DIR>/chatgpt-codex` e usa o acesso e os limites da conta.
+- Em **Projetos**, adicione a pasta, ajuste **Perfil de busca** e clique em **Indexar**. A aba **Busca** consulta arquivos e símbolos do projeto por identificador ou pergunta.
+- Em **Documentação**, cadastre arquivos, pastas ou sites, escolha a coleção, ajuste **Embeddings e reranking** e clique em **Indexar coleção**. A busca e a leitura das passagens ficam na mesma aba.
+
+O painel oferece E5 e Granite locais e embeddings remotos de OpenRouter e OpenAI API. O OpenRouter também aceita um modelo de reranking, como `nvidia/nemotron-3.5-rerank-8b:free`. Anthropic API e ChatGPT pelo Codex entram como provedores de geração no enriquecimento e no Explorer. Ao indexar com embeddings remotos, os trechos do projeto ou da coleção seguem para o provedor escolhido. Os custos mostrados para geração são estimativas. [Perfis e publicação de índices](docs/rag/README.md) · [Login do Codex](https://developers.openai.com/codex/auth)
+
+## Pesquisar no repositório e no manual
+
+Em outro terminal na raiz do clone, indexe o código e a coleção `docs/rag`. O E5 local pode baixar os pesos na primeira execução.
+
+```sh
+node dist/cli/index.js index .
+node dist/cli/index.js search "Onde a busca vetorial inclui o corpo dos símbolos?" . --mode hybrid --limit 10
+node dist/cli/index.js docs add manual docs/rag
+node dist/cli/index.js docs index manual
+node dist/cli/index.js docs link manual .
+node dist/cli/index.js docs search manual "Como a geração anterior continua disponível?" --mode hybrid --limit 5
+node dist/cli/index.js docs status manual
+```
+
+As coleções aceitam Markdown, TXT, HTML, PDFs com texto e sites de documentação. Para adicionar um site, use `docs add manual <URL> --depth 2 --pages 60`. Uma coleção pode atender vários projetos. Cada sessão de projeto tem acesso às coleções vinculadas.
+
+Configure o cliente MCP para iniciar um destes comandos por stdio.
+
+```sh
+node dist/cli/index.js serve .
+# Sessão exclusiva da coleção
+node dist/cli/index.js serve --collection manual
+```
+
+`rag_search_docs` devolve IDs de passagens. Passe um ID como `chunk_id` a `rag_read_doc` ou navegue pelas seções com `rag_doc_outline`. Em uma sessão de projeto, `pack_context` pode devolver a implementação e a documentação na mesma chamada.
+
+```json
+{"name":"pack_context","arguments":{"query":"Como uma geração semântica completa é publicada?","sources":["code","docs"]}}
+```
+
+## Qualidade da busca
+
+Na avaliação de 26 de novembro de 2026, os modelos responderam às mesmas 24 perguntas conceituais de código e 20 de documentação. Em código, o acerto exigiu o arquivo esperado no top 10. Em documentação, exigiu a fonte e a seção esperadas no top 5.
+
+| Busca híbrida | Código · top 10 | Docs · top 5 |
+|---|---:|---:|
+| E5 local | 9/24 | 18/20 |
+| Granite local | 14/24 | 19/20 |
+| Nemotron 3.5 via OpenRouter | **22/24** | **20/20** |
+| Nemotron 3.5 com reranker NVIDIA | 19/24 | **20/20** |
+
+As metas eram 22/24 em código e 16/20 em documentação. A busca puramente vetorial do Nemotron recuperou 23/24 arquivos de código. O experimento de código usou 5.815 dos 6.961 vetores, após 28 lotes receberem HTTP 422. Os 24 arquivos esperados tinham ao menos um vetor. A documentação teve cobertura integral e, com reranking, a seção correta passou de 17 para 20 primeiros lugares. [Avaliação e posições por pergunta](docs/rag/avaliacao.md#benchmark-de-modelos-no-mcp-indexer)
+
+Em 27 de novembro, o reranker recebeu também o trecho do corpo que correspondeu à consulta. No mesmo índice e com os mesmos candidatos, o híbrido recuperou **24/24 arquivos no top 10**, com 17 em primeiro lugar. [Resultados da rodada de código](docs/rag/avaliacao.md#reranker-de-código-com-o-trecho-correspondente)
+
+O perfil padrão usa E5 local com reranking desligado. O projeto e a coleção podem escolher Granite, OpenRouter ou outro serviço HTTP compatível. [Perfis semânticos](#perfis-semânticos-e-reranking) · [Arquitetura](docs/rag/README.md) · [Regras de engenharia](AGENTS.md)
 
 ---
 
 ## Índice
 
+- [Abrir o painel](#abrir-o-painel)
+- [Pesquisar no repositório e no manual](#pesquisar-no-repositório-e-no-manual)
+- [Qualidade da busca](#qualidade-da-busca)
 - [Como funciona](#como-funciona)
 - [Requisitos](#requisitos)
 - [Instalação e build](#instalação-e-build)
@@ -32,11 +88,12 @@ código — assim o agente para de ler arquivos inteiros pra adivinhar e fundame
 - [Início rápido](#início-rápido)
 - [Referência da CLI](#referência-da-cli)
 - [Indexação](#indexação)
-- [Opcional: `enrich` (AWS Bedrock)](#opcional-enrich--resumos-e-camadas-com-llm-aws-bedrock)
+- [Enriquecimento com Bedrock ou Copilot](#enriquecimento-com-bedrock-ou-copilot)
+- [Perfis semânticos e reranking](#perfis-semânticos-e-reranking)
 - [Configuração e `.env`](#configuração-e-env)
 - [Configuração no editor (modo agente do Copilot)](#configuração-no-editor-modo-agente-do-copilot)
 - [Skill do agente (fazer o Copilot usar)](#skill-do-agente--fazer-o-copilot-usar)
-- [Ferramentas expostas](#ferramentas-expostas-somente-leitura)
+- [Ferramentas MCP](#ferramentas-mcp)
 - [Dados e armazenamento](#dados-e-armazenamento)
 - [Solução de problemas](#solução-de-problemas)
 - [Publicação e distribuição](#publicação-e-distribuição)
@@ -48,8 +105,8 @@ código — assim o agente para de ler arquivos inteiros pra adivinhar e fundame
 ```
 1) index  (você, uma vez)         2) serve  (o editor sobe isto)
    tree-sitter + FTS  ─┐             servidor MCP stdio ──lê──┐
-   embeddings ONNX    ─┼─→ índice SQLite + sqlite-vec ←───────┤  busca híbrida + reranker + tools
-   modelo reranker    ─┘             + watcher incremental robusto (mantém fresco ao vivo)
+   embeddings ONNX    ─┼─→ índice SQLite + sqlite-vec ←───────┤  busca híbrida + tools
+
 ```
 
 Indexar é um passo explícito (`index`). O servidor MCP (`serve`) lê esse índice em disco e expõe
@@ -77,9 +134,10 @@ camadas verificados por LLM.
 ## Instalação e build
 
 ```bash
-git clone <url-do-repo> code-context && cd code-context
+git clone --branch feature/rag-update https://github.com/Dellacurtais/mcp-indexer.git
+cd mcp-indexer
 pnpm install      # compila módulos nativos (better-sqlite3, sqlite-vec, onnxruntime-node)
-pnpm build        # tsc + tsc-alias → dist/
+pnpm build        # TypeScript → dist/
 ```
 
 > O repo traz um `.npmrc` com `shamefully-hoist=true`. Ele é necessário para a árvore transitiva do
@@ -141,7 +199,9 @@ code-context projects                   # lista todos os projetos indexados
 | Comando | Opções principais |
 |---|---|
 | `index` | `--no-embeddings` (só estrutural + FTS, pula o modelo), `--watch` (fica vivo, incremental) |
-| `serve` | `--no-embeddings`, `--no-watch` |
+| `serve` | `--collection <nome>` atende uma coleção por stdio. A sessão de projeto também aceita `--no-embeddings` e `--no-watch`. |
+| `docs` | `add`, `list`, `link`, `unlink`, `index`, `profile`, `status`, `search` |
+| `profile` / `probe` | Configura o perfil de um projeto ou testa o provedor com duas passagens de exemplo. |
 | `search` | `--mode auto\|fts\|vector\|hybrid`, `--type files\|symbols\|all`, `--limit <n>`, `--lang ts,py`, `--exclude-lang css,scss` |
 | `enrich` | `--kind bedrock\|copilot\|mock`, `--limit`, `--budget`, `--model`, `--inference`, `--min-lines`, `--dry-run`, `--synthesize` |
 | `ui` | `--port <n>`, `--no-open` |
@@ -170,7 +230,7 @@ home / a raiz do drive são recusadas). Todos os projetos compartilham um índic
 
 ---
 
-## Opcional: `enrich` — resumos e camadas com LLM (Bedrock **ou** Copilot)
+## Enriquecimento com Bedrock ou Copilot
 
 Tudo acima é local e grátis. O `enrich` opcionalmente usa um LLM para adicionar **resumos de uma
 linha por arquivo**, **tags de conceito**, **camadas verificadas** e uma **síntese de arquitetura
@@ -220,56 +280,31 @@ nunca o tocam. Para pular de vez: `pnpm install --no-optional`.
 
 ---
 
-## Opcional: reranker do Bedrock
+## Perfis semânticos e reranking
 
-Depois do merge FTS + vetor, a busca re-rankeia os melhores candidatos com um cross-encoder. O
-padrão é um modelo **ONNX local** (offline, rápido, grátis). Você pode trocar por um **modelo de
-rerank do Bedrock** (`amazon.rerank-v1:0`, `cohere.rerank-v3-5:0`) para mais precisão:
+Use `code-context profile . e5 --reranker Xenova/bge-reranker-base` para habilitar o reranker local de código. Use `code-context docs profile manual granite` e `code-context docs index manual` para trocar o modelo da coleção. A publicação é atômica após a verificação de cobertura. [Modelos e opções HTTP](docs/rag/README.md)
 
-```dotenv
-# no seu shell ou em ~/.code-context/.env  (reaproveita as creds AWS_*)
-CODE_CONTEXT_RERANK=bedrock
-CODE_CONTEXT_RERANK_MODEL=amazon.rerank-v1:0     # opcional; ou cohere.rerank-v3-5:0 / um ARN completo
+O comando abaixo testa os dois modelos NVIDIA com duas passagens fixas e a conexão OpenRouter habilitada no CodeStudio.
+
+```sh
+code-context probe openrouter --use-codestudio --model nvidia/nemotron-3.5-embed-1b:free --revision 20261021 --dimensions 2048 --protocol input-type --reranker nvidia/nemotron-3.5-rerank-8b:free
 ```
 
-> **Tradeoff:** o reranker roda **a cada busca**, então um backend de rede adiciona latência e um
-> **custo por query** do Bedrock em toda consulta. Prefira o reranker local a menos que você queira
-> mesmo a precisão extra. Se uma chamada do Bedrock falhar (sem creds, throttle), a busca cai na
-> ordem RRF — nunca quebra. Usa `@aws-sdk/client-bedrock-agent-runtime` (também dep opcional).
+Os mesmos argumentos funcionam em `profile <projeto>` e `docs profile <coleção>`. Para usar uma chave própria em `OPENROUTER_API_KEY`, omita `--use-codestudio`. Outros provedores compatíveis usam `remote --base-url <url>`. [Configuração e exemplos de busca](docs/rag/README.md#openrouter-e-outros-provedores)
 
 ---
 
 ## Painel de configuração (`code-context ui`)
 
-Para quem prefere não lidar com `.env` e IDs de modelo crípticos, rode:
+O painel escuta em loopback. `code-context ui --port 7334 --no-open` imprime o endereço para abertura manual. As cinco abas atendem aos seguintes usos.
 
-```bash
-code-context ui
-# ou: code-context ui --no-open --port 7333
-```
-
-Abre um painel local no navegador (`http://127.0.0.1:7333`) com três abas:
-
-- **Projetos** — lista os projetos indexados (arquivos, símbolos, cobertura vetorial, custo), adiciona
-  novas pastas e dispara a indexação com barra de progresso em tempo real (via SSE).
-- **Configuração AWS** — formulário amigável para credenciais AWS, orçamento por execução e **seletor
-  de modelo em cards**. Os modelos são **descobertos dinamicamente** da sua conta AWS via
-  `ListFoundationModels` + `ListInferenceProfiles` — sem catálogo estático que envelhece. O prefixo de
-  inference-profile (`us./eu./apac.`) é resolvido automaticamente. Botão **"Testar conexão"** valida as
-  credenciais e o modelo escolhido (faz um Converse de 1 token) antes de salvar.
-- **Busca** — playground que chama a mesma API híbrida do `serve` e mostra os resultados ranqueados.
-- **Explorer** — telemetria de cada run do `agent_explore` (inclusive falhas): o trail de tool calls,
-  uso de tokens (entrada/saída/cache), custo, duração, stop reason e o relatório markdown completo.
-  Clique numa run pra inspecionar o trail + relatório. Guardado localmente em `~/.code-context/index.db`
-  (tabela `explore_runs`).
-
-As credenciais são salvas em `~/.code-context/.env` (o mesmo arquivo lido pela CLI). O servidor escuta
-**apenas em `127.0.0.1`** (loopback) — suas credenciais AWS nunca saem da sua máquina.
-
-> **Requisitos para a aba de modelos:** a dep opcional `@aws-sdk/client-bedrock` precisa estar instalada
-> (`pnpm install` sem `--no-optional` cuida disso) e sua role AWS precisa das permissões
-> `bedrock:ListFoundationModels` + `bedrock:ListInferenceProfiles` (já incluídas em
-> `AmazonBedrockFullAccess`). Sem isso, a aba mostra um erro amigável e um campo manual de fallback.
+| Aba | O que permite fazer |
+|---|---|
+| Projetos | Cadastrar um repositório, iniciar a indexação, acompanhar o progresso ao vivo e consultar a cobertura. |
+| Documentação | Cadastrar fontes, indexar coleções, vinculá-las a projetos, pesquisar e ler a passagem citada. |
+| Busca | Consultar um projeto indexado e inspecionar os arquivos e símbolos retornados. |
+| Configuração | Conectar o Copilot, configurar o Bedrock e escolher modelos para enriquecimento e Explorer. |
+| Explorer | Inspecionar execuções concluídas ou com falha, chamadas de ferramentas, consumo, duração e relatórios. |
 
 ---
 
@@ -306,20 +341,16 @@ do editor — sem credenciais na config do launcher.
 |---|---|---|
 | `MCP_SERVER_NAME` | `code-context` | Nome mostrado ao cliente MCP no handshake |
 | `MCP_OUTPUT_CAP_LEVEL` | `economic` | Densidade da saída: `economic` → `ultra` |
-| `MCP_TOOLS` | `core` | Superfície somente-leitura: `core` (~12, menos = o agente escolhe melhor), `full` (todas), ou uma lista separada por vírgula |
+| `MCP_TOOLS` | `core` | Ferramentas anunciadas na sessão de projeto. Escolha `core`, `full` ou uma lista de nomes separados por vírgula. |
 | `MCP_EXEC` | — | `1` adiciona as tools opt-in `exec_command`/`write_stdin`/`list_sessions` POR CIMA das somente-leitura (nunca as substitui). Só em projetos confiáveis |
 | `CODE_CONTEXT_EXPLORER_PROVIDER` / `_MODEL` / `_INFERENCE` | backend do enrich | Provider+modelo do sub-agente `agent_explore` (defina no painel). Limites: `MCP_EXPLORE_MAX_CALLS`/`_BUDGET`/`_TIMEOUT_MS` |
 | `MCP_DATA_DIR` | `~/.code-context` | Local do índice + `.env` global |
 | `MCP_MODEL_CACHE_DIR` | `~/.mcp/models` | Cache de modelos ONNX locais |
 | `MCP_EMBEDDING_MODEL` | `Xenova/multilingual-e5-small` | Modelo de embedding local |
-| `MCP_EMBEDDINGS` | — | `bedrock` → usa embeddings AWS Titan no lugar do ONNX local (PAGO; reusa `AWS_*`; **exige re-index** — 1024-dim vs 384). `remote` → Cloudflare (com `MCP_INDEX_WORKER_URL`) |
-| `CODE_CONTEXT_EMBED_MODEL` | `amazon.titan-embed-text-v2:0` | Id do modelo de embedding do Bedrock |
 | `MCP_INDEX_BUDGET` | `1.00` | Teto padrão em USD para uma execução do `enrich` |
 | `CODE_CONTEXT_ANALYSIS` | — | `bedrock` ou `mock` — habilita o provider do `enrich` |
 | `CODE_CONTEXT_ANALYSIS_MODEL` | `amazon.titan-text-express-v1` | Id do modelo Bedrock |
 | `CODE_CONTEXT_ANALYSIS_INFERENCE` | — | `1` → prefixa o inference-profile da região |
-| `CODE_CONTEXT_RERANK` | — | backend do reranker: `bedrock` (modelo Bedrock), `none` (só RRF — desliga o **reranker ONNX local**, p/ setup sem ONNX); ausente = ONNX local |
-| `CODE_CONTEXT_RERANK_MODEL` | `amazon.rerank-v1:0` | Id do modelo de rerank do Bedrock (ou `cohere.rerank-v3-5:0` / um ARN) |
 | `AWS_REGION` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN` | — | Credenciais Bedrock (ou use `~/.aws`, SSO, role da instância) |
 | `MCP_INDEX_WORKER_URL` | — | Embeddings remotos opcionais (Cloudflare) em vez de locais |
 | `QDRANT_URL` / `PINECONE_HOST`+`PINECONE_API_KEY` | — | Vector store remoto opcional |
@@ -414,7 +445,7 @@ expõe. (A setting é experimental e só do VS Code; o agent mode não precisa d
 
 ---
 
-## Ferramentas expostas (somente leitura)
+## Ferramentas MCP
 
 **Comece por aqui:** `pack_context` (digest denso de uma tacada), `get_project_pulse`,
 `get_architecture`, `get_repo_map`.
@@ -423,20 +454,21 @@ expõe. (A setting é experimental e só do VS Code; o agent mode não precisa d
 |---|---|
 | Orientação | `pack_context`, `get_project_pulse`, `get_project_overview`, `get_project_stats`, `get_architecture`, `get_repo_map` |
 | Busca | `search`, `grep_code`, `search_by_kind`, `search_concepts`, `semantic_neighbors` |
+| Documentação | `rag_search_docs`, `rag_read_doc`, `rag_doc_outline` |
 | Arquivo / outline | `get_file_skeleton`, `get_file_structure`, `read_file`, `list_directory` |
 | Símbolos | `find_references`, `get_symbol_body`, `get_class_members`, `get_hierarchy`, `find_implementations`, `prepare_edit` |
 | Grafo | `get_dependencies`, `get_dependents` |
 | Explorar | `agent_explore` / `agent_explore_result` — delega uma investigação ("ache/entenda/onde") a um SUB-AGENTE com modelo BARATO (definido no painel). Roda um loop somente-leitura sem limite de turnos e devolve um relatório markdown COMPLETO e sem cap (arquivos+linhas, símbolos, trechos, deps), pra o modelo caro não gastar token. Roda em BACKGROUND: o `agent_explore` devolve o relatório se terminar rápido, senão um job id — consulte com `agent_explore_result` (cada chamada faz long-poll abaixo do timeout do cliente) |
 | Índice | `reindex` (disparado pelo agente: constrói/atualiza o índice pelo chat — sem terminal) |
 
-Por padrão o `serve` expõe um **core enxuto** (~12 tools) — o agente escolhe melhor num conjunto
+Por padrão o `serve` expõe um **core enxuto** (16 tools) — o agente escolhe melhor num conjunto
 pequeno. Use `MCP_TOOLS=full` para a tabela inteira, ou `MCP_TOOLS=search,read_file,…` para um subset.
 
 **`exec` opcional** (desligado por padrão): `MCP_EXEC=1` (ou o toggle no painel) adiciona
 `exec_command` / `write_stdin` / `list_sessions` — sessões de shell reais escopadas à raiz do projeto —
 **por cima** das tools somente-leitura (elas sempre coexistem; o exec nunca as substitui). Use só em
 projetos confiáveis.
-Todos os resultados são Markdown denso; use `--lang`/`--exclude-lang` (no search) para cortar ruído.
+A busca de código devolve Markdown. As ferramentas de documentação devolvem JSON com os dados da citação.
 
 ---
 

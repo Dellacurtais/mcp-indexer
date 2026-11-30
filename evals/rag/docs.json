@@ -1,0 +1,52 @@
+[
+  [
+    "chunking.md",
+    "Como o indexador divide um corpo longo em trechos?",
+    "Como usamos no código"
+  ],
+  [
+    "rrf.md",
+    "How do ranks from independent retrieval lists contribute to reciprocal rank fusion?",
+    "Como usamos no código"
+  ],
+  [
+    "hyde.md",
+    "Para que serve gerar um trecho hipotético antes da recuperação?",
+    "Como usamos no código"
+  ],
+  [
+    "grounding-e-proveniencia.md",
+    "Which evidence can I cite to trace a passage back to an original section?",
+    "Como usamos no código"
+  ],
+  [
+    "roteamento-de-consultas.md",
+    "Quando escolher busca lexical para um identificador e híbrida para uma pergunta?",
+    "Como usamos no código"
+  ],
+  [
+    "embeddings.md",
+    "How is text transformed into vectors for finding similar passages?",
+    "Como usamos no código"
+  ],
+  [
+    "expansao-por-grafo.md",
+    "Como as dependências de um arquivo trazem vizinhos para a busca?",
+    "Como usamos no código"
+  ],
+  [
+    "reranking.md",
+    "How does a cross encoder reorder retrieved candidates?",
+    "Como usamos no código"
+  ],
+  [
+    "recuperacao-local.md",
+    "Como fazer inferência de embeddings local com ONNX e sqlite-vec?",
+    "Como usamos no código"
+  ],
+  [
+    "avaliacao-da-recuperacao.md",
+    "Where are Recall and nDCG measured for search quality?",
+    "Como usamos no código"
+  ]
+]

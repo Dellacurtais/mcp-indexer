@@ -35,3 +35,7 @@ file locations, or call sites.
   edit/run/test loop; use code-context only to find and understand code.
 - On a fresh or very large repo, semantic results improve as background indexing
   completes; lexical (FTS/grep) and structural tools work immediately.
+
+## Documentation evidence
+
+Use `rag_search_docs` to find passages in linked collections, `rag_read_doc` to verify a passage by ID and `rag_doc_outline` to browse sources. Include source and heading when citing a passage. For a question about a manual and its implementation, call `pack_context` with `sources: ["code","docs"]`.

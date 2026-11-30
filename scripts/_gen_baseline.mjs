@@ -75,6 +75,6 @@ const ts =
   ddl.replace(/`/g, '\\`') +
   '\n`;\n';
 
-const out = path.join(process.cwd(), 'src', 'store', 'db', 'schema', 'baseline.ts');
+const out = path.join(process.cwd(), 'src', 'adapters', 'outbound', 'sqlite', 'db', 'schema', 'constants', 'baseline.ts');
 fs.writeFileSync(out, ts);
 console.log('\nWROTE ' + out + ' (' + ddl.length + ' chars)');

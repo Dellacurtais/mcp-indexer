@@ -4,32 +4,38 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.22.0",
-  "description": "Local code-context server — indexes a repo and serves dense retrieval tools over MCP.",
+  "description": "Local semantic code and documentation retrieval over MCP, CLI and dashboard",
   "bin": {
     "code-context": "./dist/cli/index.js"
   },
   "files": [
     "dist",
-    "src/dashboard/public",
+    "src/adapters/inbound/dashboard/public",
+    "docs/rag",
+    "AGENTS.md",
+    "evals/rag",
     "templates",
     ".env.example",
     "README.md",
     "README.pt-BR.md"
   ],
   "scripts": {
-    "build": "tsc && tsc-alias",
-    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit && tsc -p tests/dashboard/tsconfig.json",
     "dev": "tsx src/cli/index.ts",
-    "ui": "tsx src/cli/index.ts ui",
+    "ui": "pnpm build && node dist/cli/index.js ui",
     "pretest": "pnpm build",
-    "test": "node --test scripts/smoke.test.mjs",
+    "test": "node scripts/check-architecture.mjs && node --import tsx --test tests/cli-mcp/architecture.test.mjs tests/cli-mcp/indexing.test.mjs tests/cli-mcp/explorer.test.mjs tests/cli-mcp/retrieval.test.mjs tests/cli-mcp/remote-models.test.mjs scripts/smoke.test.mjs scripts/rag.test.mjs tests/dashboard/assets.test.ts tests/dashboard/index-runs.test.ts tests/dashboard/workspace-routes.test.ts tests/dashboard/providers/configuration.test.ts tests/dashboard/providers/bedrock.test.ts tests/dashboard/providers/copilot.test.ts tests/dashboard/providers/copilot-runtime.test.ts tests/dashboard/providers/api-providers.test.ts tests/dashboard/providers/chatgpt.test.ts",
+    "test:dashboard:browser": "pnpm build && tsx --test tests/dashboard/panel.browser.test.ts",
     "perf:search": "node scripts/perf-search.mjs",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "pnpm build",
+    "check:architecture": "node scripts/check-architecture.mjs"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.2.0",
+    "@huggingface/transformers": "4.2.0",
     "@modelcontextprotocol/sdk": "^1.12.1",
     "better-sqlite3": "^11.8.1",
+    "cheerio": "1.2.0",
     "chokidar": "^4.0.3",
     "commander": "^13.1.0",
     "dotenv": "^17.4.0",
@@ -37,8 +43,12 @@
     "hono": "^4.7.5",
     "ignore": "^7.0.4",
     "minimatch": "^10.0.1",
+    "proper-lockfile": "4.1.2",
+    "robots-parser": "3.0.1",
     "sqlite-vec": "^0.1.9",
     "tree-sitter-wasms": "^0.1.13",
+    "tslib": "^2.6.2",
+    "unpdf": "1.6.2",
     "web-tree-sitter": "^0.24.7",
     "zod": "^3.24.2"
   },
@@ -46,13 +56,14 @@
     "@aws-sdk/client-bedrock": "^3.1029.0",
     "@aws-sdk/client-bedrock-agent-runtime": "^3.1029.0",
     "@aws-sdk/client-bedrock-runtime": "^3.1029.0",
-    "@hono/node-server": "^1.13.0",
-    "tslib": "^2.6.2"
+    "@hono/node-server": "^1.13.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.13.10",
-    "tsc-alias": "^1.8.17",
+    "@types/proper-lockfile": "4.1.4",
+    "playwright-core": "1.61.1",
+    "prettier": "3.6.2",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   },

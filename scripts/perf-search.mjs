@@ -8,12 +8,10 @@
  *   MCP_DATA_DIR=<index store> EVAL_REPO=<repo> node scripts/perf-search.mjs [--json]
  *   (defaults: EVAL_REPO=D:/code-context)
  *
- * Reuses hybridSearch.searchWithDiag — zero new infra. Mirrors the search tool's
- * over-fetch (limit*5 on a language filter), post-filter, and rendering so the
- * numbers match what the agent actually receives.
+ * Uses the public search engine and MCP presenter to measure filtered results.
  */
-import { openProject } from '../dist/cli/commands/shared.js';
-import { languageIdForPath } from '../dist/shared/utils/language-id.js';
+import { openProject } from '../dist/bootstrap/workspace.js';
+import { renderSearch } from '../dist/adapters/inbound/mcp/tools/utils/search-output.js';
 
 const REPO = process.env.EVAL_REPO || 'D:/code-context';
 const AS_JSON = process.argv.includes('--json');
@@ -28,67 +26,24 @@ const QUERIES = [
   { q: 'reranker', mode: 'auto', langs: ['typescript'], note: 'language filter (over-fetch)' },
 ];
 
-const toLangSet = (v) => new Set((v ?? []).map((s) => String(s).trim().toLowerCase()).filter(Boolean));
-
-/** Faithful copy of the search tool's body rendering (src/mcp/tools/search.ts). */
-function renderBody(results) {
-  return results
-    .map((r) => {
-      const d = r.data;
-      if (r.type === 'file') {
-        let concepts = '';
-        try { concepts = JSON.parse(d.concepts ?? '[]').join(', '); } catch { /* ignore */ }
-        return [
-          `## [file] ${d.path} (score: ${r.score.toFixed(3)})`,
-          `Language: ${d.language} | Lines: ${d.line_count} | Complexity: ${d.complexity}${d.layer && d.layer !== 'unknown' ? ` | Layer: ${d.layer}` : ''}`,
-          `Summary: ${d.summary ?? ''}`,
-          concepts ? `Concepts: ${concepts}` : '',
-        ].filter(Boolean).join('\n');
-      }
-      return [
-        `## [symbol] ${d.name} (${d.kind}) — score: ${r.score.toFixed(3)}`,
-        `File: ${d.file_path}:${d.line ?? '?'}`,
-        `Signature: ${d.signature ?? ''}`,
-        d.comment ? `Description: ${d.comment}` : '',
-        d.parent ? `Parent: ${d.parent}` : '',
-      ].filter(Boolean).join('\n');
-    })
-    .join('\n\n');
-}
-
-function langFilter(results, include, exclude) {
-  if (include.size === 0 && exclude.size === 0) return results;
-  return results.filter((r) => {
-    const d = r.data;
-    const p = String((r.type === 'file' ? d.path : d.file_path) ?? '');
-    const lang = (r.type === 'file' && typeof d.language === 'string' ? d.language : languageIdForPath(p)).toLowerCase();
-    if (include.size > 0 && !include.has(lang)) return false;
-    if (exclude.has(lang)) return false;
-    return true;
-  });
-}
-
 const opened = openProject(REPO, {});
-const { db, project, ctx } = opened;
-const hs = ctx.hybridSearch;
+const { db, project, runtime } = opened;
+const hs = runtime.search;
 
 const rows = [];
 for (const { q, mode, langs, note } of QUERIES) {
-  const include = toLangSet(langs);
-  const hasLang = include.size > 0;
-  const fetchLimit = hasLang ? Math.min(LIMIT * 5, 100) : LIMIT;
-  const opts = { mode, type: 'all', limit: fetchLimit };
+  const opts = { mode, type: 'all', limit: LIMIT, languages: langs };
 
   const t0 = performance.now();
-  const { results: rawCold, diagnostics: diag } = await hs.searchWithDiag(project.id, project.name, q, opts);
+  const { results: final, diagnostics: diag } = await hs.searchWithDiag(project.id, project.name, q, opts);
   const coldMs = performance.now() - t0;
 
   const t1 = performance.now();
   await hs.searchWithDiag(project.id, project.name, q, opts); // cache hit
   const warmMs = performance.now() - t1;
 
-  const final = langFilter(rawCold, include, toLangSet()).slice(0, LIMIT);
-  const outBytes = Buffer.byteLength(renderBody(final));
+  const raw = diag.rankedCandidates ?? final.length;
+  const outBytes = Buffer.byteLength(renderSearch(final, diag));
 
   rows.push({
     query: q,
@@ -97,9 +52,9 @@ for (const { q, mode, langs, note } of QUERIES) {
     route: diag.plannerMode ?? mode,
     cold_ms: +coldMs.toFixed(1),
     warm_ms: +warmMs.toFixed(1),
-    raw: rawCold.length,
+    raw,
     final: final.length,
-    overfetch: hasLang ? rawCold.length - final.length : 0,
+    overfetch: langs?.length ? raw - final.length : 0,
     out_bytes: outBytes,
     fts: diag.ftsCount ?? 0,
     content: diag.contentCount ?? 0,
@@ -119,7 +74,7 @@ const coverage = {
   semantic_stale: stale,
 };
 
-opened.db.close();
+await opened.close();
 
 if (AS_JSON) {
   console.log(JSON.stringify({ coverage, rows }, null, 2));

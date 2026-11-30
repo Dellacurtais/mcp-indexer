@@ -1,0 +1,218 @@
+import type { CliServices } from './interfaces/services.js';
+import { Command } from 'commander';
+import { serverIdentity } from '../mcp/utils/server-identity.js';
+import { serveCollection } from '../mcp/serve-collection.js';
+import { runEnrich } from './commands/enrich.js';
+import { runIndex } from './commands/index-cmd.js';
+import { runInstall } from './commands/install.js';
+import { runLogin } from './commands/login.js';
+import { runSearch } from './commands/query.js';
+import { runProjects, runStatus } from './commands/projects.js';
+import { serveProject } from '../mcp/serve-project.js';
+import { runUi } from './commands/ui.js';
+import { versionFlags } from './constants/program.js';
+import { registerDocs } from './docs.js';
+import { printVersion } from './utils/build-info.js';
+
+export async function runCli(services: CliServices, argv: string[], entry: string) {
+  const program = new Command();
+  registerDocs(program, services);
+  program
+    .name(serverIdentity().name)
+    .description('Index a project and serve dense code-retrieval tools over MCP');
+
+  // `-v` / `--version`: print version + build provenance so you can confirm the
+  // running build matches your working tree in dev (git SHA + dirty + build time).
+  program.option('-v, --version', 'print version, build info (git SHA + build time) and dist path');
+
+  program
+    .command('index')
+    .description('Build/refresh a project index (structural + local embeddings). Run this first.')
+    .argument('[root]', 'project root to index (default: current directory)')
+    .option('--no-embeddings', 'structural + FTS only (skip local embeddings)')
+    .option('--watch', 'keep watching for changes after indexing (incremental)')
+    .action(
+      async (
+        root: string | undefined,
+        opts: { embeddings?: boolean; watch?: boolean; collection?: string },
+      ) => {
+        await runIndex(services.index, root ?? process.cwd(), {
+          noEmbeddings: opts.embeddings === false,
+          watch: !!opts.watch,
+        });
+      },
+    );
+
+  program
+    .command('serve')
+    .description('Serve dense retrieval tools over MCP for an editor (reads the existing index).')
+    .argument(
+      '[root]',
+      "project root to serve; omit to auto-detect from the editor's MCP workspace roots (VS Code)",
+    )
+    .option('--no-embeddings', 'do not seed local embeddings (FTS-only retrieval)')
+    .option('--collection <name>', 'serve only this documentation collection')
+    .option('--no-watch', 'do not run the incremental file watcher')
+    .action(
+      async (
+        root: string | undefined,
+        opts: { embeddings?: boolean; watch?: boolean; collection?: string },
+      ) => {
+        if (opts.collection) {
+          if (root) throw Error('Choose a project root or a collection');
+          return serveCollection(opts.collection, services.openCollection);
+        }
+        await serveProject(services.openProject, root, {
+          noEmbeddings: opts.embeddings === false,
+          watch: opts.watch !== false,
+        });
+      },
+    );
+
+  program
+    .command('enrich')
+    .description('Optional LLM enrichment: summarize and classify the most depended-on files.')
+    .argument('[root]', 'project root (default: current directory)')
+    .option('--limit <n>', 'max files to enrich (default 100)')
+    .option('--budget <usd>', 'max USD to spend (default $MCP_INDEX_BUDGET or 1.00)')
+    .option(
+      '--kind <kind>',
+      'analysis backend: bedrock | copilot | openrouter | openai | anthropic | chatgpt | mock (default: $CODE_CONTEXT_ANALYSIS)',
+    )
+    .option('--model <id>', 'model ID for the selected provider')
+    .option('--inference', 'prepend the region inference-profile prefix (us./eu./apac.) to the model id')
+    .option('--min-lines <n>', 'skip files shorter than N lines (default 8)')
+    .option('--mock', 'alias for --kind mock (offline preview without AWS / cost)')
+    .option('--dry-run', 'list the files that would be enriched and exit (no cost)')
+    .option('--synthesize', 'also print a project architecture summary built from the file summaries')
+    .action(
+      async (
+        root: string | undefined,
+        opts: {
+          limit?: string;
+          budget?: string;
+          kind?: string;
+          model?: string;
+          inference?: boolean;
+          minLines?: string;
+          mock?: boolean;
+          dryRun?: boolean;
+          synthesize?: boolean;
+        },
+      ) => {
+        await runEnrich(services.enrich, root ?? process.cwd(), {
+          limit: opts.limit ? Number(opts.limit) : undefined,
+          budget: opts.budget ? Number(opts.budget) : undefined,
+          model: opts.model,
+          inference: opts.inference,
+          minLines: opts.minLines ? Number(opts.minLines) : undefined,
+          kind: opts.kind ?? (opts.mock ? 'mock' : undefined),
+          dryRun: !!opts.dryRun,
+          synthesize: !!opts.synthesize,
+        });
+      },
+    );
+
+  program
+    .command('install')
+    .description(
+      'Scaffold the Copilot custom-instructions file (.github/copilot-instructions.md) so the agent uses code-context.',
+    )
+    .argument('[root]', 'target repo (default: current directory)')
+    .option('--force', 'overwrite existing instruction files')
+    .option('--agents', 'also write a root AGENTS.md (cross-agent standard)')
+    .option('--mcp', 'also write .vscode/mcp.json wiring this build (VS Code)')
+    .option('--index', 'also build the index now (so the agent can use it immediately)')
+    .action(
+      async (
+        root: string | undefined,
+        opts: { force?: boolean; agents?: boolean; mcp?: boolean; index?: boolean },
+      ) => {
+        await runInstall(services.install, root ?? process.cwd(), {
+          force: !!opts.force,
+          agents: !!opts.agents,
+          mcp: !!opts.mcp,
+          index: !!opts.index,
+        });
+      },
+    );
+
+  program
+    .command('status')
+    .description('Show index status (files, symbols, vector coverage) for a project.')
+    .argument('[root]', 'project root (default: current directory)')
+    .action((root: string | undefined) => {
+      runStatus(services.projects, services.root(root ?? process.cwd()));
+    });
+
+  program
+    .command('search')
+    .description('Query the index from the terminal and print ranked hits.')
+    .argument('<query>', 'search query (natural language or identifier)')
+    .argument('[root]', 'project root (default: current directory)')
+    .option('--mode <mode>', 'auto | fts | vector | hybrid', 'auto')
+    .option('--type <type>', 'files | symbols | all', 'all')
+    .option('--limit <n>', 'max results', '15')
+    .option('--lang <list>', 'keep only these languages (comma-separated), e.g. typescript')
+    .option('--exclude-lang <list>', 'drop these languages, e.g. css,scss,html')
+    .action(
+      async (
+        query: string,
+        root: string | undefined,
+        opts: { mode?: string; type?: string; limit?: string; lang?: string; excludeLang?: string },
+      ) => {
+        await runSearch(services.search, query, services.root(root ?? process.cwd()), opts);
+      },
+    );
+
+  program
+    .command('projects')
+    .description('List all indexed projects.')
+    .action(() => {
+      runProjects(services.projects);
+    });
+
+  program
+    .command('ui')
+    .description(
+      'Open the local configuration dashboard in your browser (projects, AWS/Bedrock setup, search).',
+    )
+    .option('--no-open', 'do not open the browser automatically')
+    .option('--port <n>', 'port to listen on (default 7333)')
+    .action(async (opts: { open?: boolean; port?: string }) => {
+      await runUi(services.dashboard, {
+        open: opts.open !== false,
+        port: opts.port ? Number(opts.port) : undefined,
+      });
+    });
+
+  program
+    .command('login')
+    .description(
+      'Connect a provider via OAuth so enrich / explore can use it (no per-token cost on your Copilot plan).',
+    )
+    .argument('<provider>', 'provider to connect — currently: copilot')
+    .action(async (provider: string) => {
+      await runLogin(services.login, provider);
+    });
+
+  // Deprecated alias for the old broker entry — now serve-only.
+  program
+    .command('context', { hidden: true })
+    .argument('[root]')
+    .option('--no-embeddings')
+    .option('--no-watch')
+    .action(async (root: string | undefined, opts: { embeddings?: boolean; watch?: boolean }) => {
+      await serveProject(services.openProject, root, {
+        noEmbeddings: opts.embeddings === false,
+        watch: opts.watch !== false,
+      });
+    });
+
+  if (argv.slice(2).some((a) => versionFlags.has(a))) {
+    printVersion(services.version(entry));
+    return;
+  }
+
+  await program.parseAsync(argv);
+}

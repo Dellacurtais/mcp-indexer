@@ -1,0 +1,2 @@
+export const DEFAULT_PROJECT_SEARCH_LIMIT = 15;
+export const MAX_PROJECT_SEARCH_LIMIT = 50;

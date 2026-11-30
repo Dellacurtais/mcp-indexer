@@ -1,0 +1,25 @@
+import { isChatProvider } from '../../../domain/providers/utils/chat-providers.js';
+import type { ExplorerTarget } from './interfaces/model-select.js';
+
+export function resolveExplorerTarget(env: NodeJS.ProcessEnv = process.env): ExplorerTarget | null {
+  const ep = (env.CODE_CONTEXT_EXPLORER_PROVIDER ?? '').trim().toLowerCase();
+  if (isChatProvider(ep)) {
+    return {
+      kind: ep,
+      model: env.CODE_CONTEXT_EXPLORER_MODEL?.trim() || undefined,
+      inference: env.CODE_CONTEXT_EXPLORER_INFERENCE === '1',
+    };
+  }
+  const ap = (env.CODE_CONTEXT_ANALYSIS ?? '').trim().toLowerCase();
+  if (isChatProvider(ap)) {
+    return {
+      kind: ap,
+      model: env.CODE_CONTEXT_EXPLORER_MODEL?.trim() || env.CODE_CONTEXT_ANALYSIS_MODEL?.trim() || undefined,
+      inference: env.CODE_CONTEXT_EXPLORER_MODEL?.trim()
+        ? env.CODE_CONTEXT_EXPLORER_INFERENCE === '1'
+        : env.CODE_CONTEXT_ANALYSIS_INFERENCE === '1',
+    };
+  }
+  return null;
+}
+export type { ExplorerTarget } from './interfaces/model-select.js';

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>code-context · Painel local</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/workspace.css">
+</head>
+<body>
+  <a class="skip" href="#app">Ir para o conteúdo</a>
+  <aside class="sidebar">
+    <a href="#projects" class="brand" aria-label="code-context, projetos"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>code-context</a>
+    <nav class="tabs" aria-label="Navegação principal">
+      <span class="nav-section">Workspace</span>
+      <a href="#projects" class="tab" data-tab="projects"><span class="icon i-folder" aria-hidden="true"></span>Projetos</a>
+      <a href="#docs" class="tab" data-tab="docs"><span class="icon i-book" aria-hidden="true"></span>Documentação</a>
+      <a href="#search" class="tab" data-tab="search"><span class="icon i-search" aria-hidden="true"></span>Busca</a>
+      <a href="#explore" class="tab" data-tab="explore"><span class="icon i-history" aria-hidden="true"></span>Explorer</a>
+      <span class="nav-section nav-preferences">Preferências</span>
+      <a href="#config" class="tab" data-tab="config"><span class="icon i-sliders" aria-hidden="true"></span>Configuração</a>
+    </nav>
+    <div class="server"><span class="icon i-terminal" aria-hidden="true"></span><div>Servidor local<small id="server-address"></small></div></div>
+  </aside>
+  <div class="shell">
+    <header class="topbar">
+      <div class="crumb"><span class="mobile-mark brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="crumb-root">Painel local</span><span class="divider">/</span><strong id="current-tab">Projetos</strong></div>
+      <a href="#search" class="quick-search" id="quick-search"><span class="icon i-search" aria-hidden="true"></span>Buscar no código<kbd>/</kbd></a>
+    </header>
+    <main id="app" tabindex="-1">
+      <section id="view-projects" class="view" aria-labelledby="projects-title">
+        <div class="page-head"><div><h1 id="projects-title">Projetos</h1><p>Gerencie os repositórios e acompanhe a cobertura do índice.</p></div>
+          <button id="btn-add-project" class="primary" type="button" aria-expanded="false" aria-controls="add-project-form"><b aria-hidden="true">+</b> Adicionar pasta</button></div>
+        <form id="add-project-form" class="hidden card form-card">
+          <h2>Adicionar repositório</h2><label for="new-project-path">Pasta do projeto</label>
+          <input id="new-project-path" type="text" required placeholder="D:\projetos\meu-projeto" spellcheck="false">
+          <div class="row"><button id="btn-confirm-add" class="primary" type="submit">Adicionar</button><button id="btn-cancel-add" class="ghost" type="button">Cancelar</button></div>
+          <p id="add-project-error" class="error hidden" role="alert"></p>
+        </form>
+        <dl class="metrics" aria-label="Resumo dos projetos">
+          <div><dt>Repositórios</dt><dd id="project-count">—</dd></div>
+          <div><dt>Arquivos indexados</dt><dd id="project-files">—</dd></div>
+          <div><dt>Símbolos no índice</dt><dd id="project-symbols">—</dd></div>
+        </dl>
+        <div class="card list-card"><div class="section-head"><span class="section-icon i-folder icon" aria-hidden="true"></span><h2>Repositórios</h2></div>
+          <div id="projects-list" class="projects-list" aria-live="polite"><p class="muted">Carregando…</p></div></div>
+        <section id="project-profile-panel" class="card hidden" aria-labelledby="project-profile-title">
+          <div class="view-head"><h2 id="project-profile-title">Perfil de busca</h2><button id="close-project-profile" type="button" class="ghost">Fechar</button></div>
+          <p id="project-profile-status" role="status"></p><div id="project-profile-fields"></div>
+        </section>
+        <div id="index-panel" class="hidden card"><div class="view-head"><h2 id="index-panel-title">Indexação</h2><span id="index-phase" class="badge">Lendo a estrutura</span></div>
+          <progress id="index-progress" aria-label="Progresso da indexação" max="100" value="0"></progress><p id="index-counter" class="muted" role="status"></p><pre id="index-log" class="log hidden"></pre></div>
+      </section>
+
+      <section id="view-docs" class="view hidden" aria-labelledby="docs-title">
+        <div class="page-head"><div><h1 id="docs-title">Documentação</h1><p>Organize suas fontes em coleções e consulte as passagens do índice.</p></div><button id="focus-source" type="button" class="source-jump">Adicionar fonte</button></div>
+        <div class="docs-grid">
+          <div class="stack library-column">
+            <section class="card library">
+              <div class="section-head"><span class="icon section-icon i-book" aria-hidden="true"></span><h2>Acervo de coleções</h2><span id="collection-count" class="count" aria-label="Quantidade de coleções">—</span></div>
+              <div id="collection-picker" class="hidden field"><label for="doc-collection">Coleção selecionada</label><select id="doc-collection"></select></div>
+              <div id="doc-coverage" aria-live="polite"><p class="muted">Carregando acervo…</p></div>
+              <div id="doc-actions" class="hidden">
+                <button id="doc-index" class="primary" type="button">Indexar coleção</button>
+                <details class="advanced"><summary>Embeddings e reranking</summary><div id="doc-profile-fields"></div></details>
+                <div class="link-project"><label for="doc-project">Vínculo com um projeto</label>
+                  <input id="doc-project" type="text" placeholder="Caminho da pasta do projeto" spellcheck="false">
+                  <div class="row"><button id="doc-link" type="button">Vincular projeto</button><button id="doc-unlink" class="ghost" type="button">Remover vínculo</button></div>
+                </div>
+              </div>
+            </section>
+            <section id="doc-query-panel" class="card hidden">
+              <div class="section-head"><span class="icon section-icon i-search" aria-hidden="true"></span><h2>Consultar passagens</h2></div>
+              <form id="doc-query-form"><div class="query-line"><label class="sr-only" for="doc-question">Pergunta para a coleção</label><input id="doc-question" type="search" required placeholder="Faça uma pergunta sobre esta coleção"><button id="doc-find" class="primary" type="submit">Pesquisar</button></div><label class="doc-search-mode">Modo de busca <select id="doc-search-mode"><option value="hybrid">Híbrido</option><option value="fts">Lexical</option><option value="vector">Vetorial</option><option value="auto">Automático</option></select></label></form>
+              <div id="doc-hits" class="results"></div><article class="reading hidden" id="doc-reading"><h3 id="doc-preview-title">Passagem selecionada</h3><pre id="doc-preview"></pre></article>
+            </section>
+          </div>
+          <form id="doc-source-form" class="card source-form">
+            <div class="section-head"><span class="icon section-icon i-add" aria-hidden="true"></span><h2>Adicionar fonte</h2></div>
+            <fieldset class="source-kind"><legend>Tipo de fonte</legend><div class="segments">
+              <label><input name="kind" id="source-local" type="radio" checked><span>Arquivo ou pasta</span></label>
+              <label><input name="kind" id="source-web" type="radio"><span>Site</span></label></div></fieldset>
+            <div class="field"><label for="doc-name">Nome da coleção</label><input id="doc-name" type="text" required list="collection-names" placeholder="Ex.: Manual da equipe"><datalist id="collection-names"></datalist></div>
+            <div class="field"><label id="doc-source-label" for="doc-source">Caminho da fonte</label><input id="doc-source" type="text" required spellcheck="false" placeholder="D:\projetos\manual\docs" aria-describedby="source-hint"><p id="source-hint" class="hint">Markdown, TXT, HTML ou PDF com texto.</p></div>
+            <div id="web-options" class="form-grid hidden"><div><label for="doc-depth">Profundidade</label><input id="doc-depth" type="number" min="0" max="8" value="2" required></div><div><label for="doc-pages">Limite de páginas</label><input id="doc-pages" type="number" min="1" max="1000" value="100" required></div></div>
+            <button id="doc-add" class="primary wide" type="submit"><b aria-hidden="true">+</b> Cadastrar fonte</button>
+          </form>
+        </div>
+        <p id="doc-status" class="feedback" role="status"></p>
+      </section>
+
+      <section id="view-search" class="view hidden" aria-labelledby="search-title">
+        <div class="page-head"><div><h1 id="search-title">Busca no código</h1><p>Encontre arquivos e símbolos em um repositório indexado.</p></div></div>
+        <form class="card search-form" id="code-query-form">
+          <div class="section-head"><span class="icon section-icon i-search" aria-hidden="true"></span><h2>Pesquisar</h2></div>
+          <div class="query-line"><label class="sr-only" for="search-query">Consulta de código</label><input id="search-query" type="search" required placeholder="Digite uma pergunta, símbolo ou caminho"><button id="btn-search" class="primary" type="submit">Buscar</button></div>
+          <div class="form-grid search-filters"><div><label for="search-project">Projeto</label><select id="search-project"></select></div><div><label for="search-mode">Modo de busca</label><select id="search-mode"><option value="auto">Automático</option><option value="hybrid">Híbrido</option><option value="fts">Lexical</option><option value="vector">Vetorial</option></select></div><div><label for="search-type">Resultados</label><select id="search-type"><option value="all">Arquivos e símbolos</option><option value="files">Arquivos</option><option value="symbols">Símbolos</option></select></div></div>
+        </form>
+        <section class="card list-card"><div class="section-head"><h2>Resultados da busca</h2></div><div id="search-results" class="results" aria-live="polite"><p class="empty-line">Os resultados aparecerão aqui após a consulta.</p></div></section>
+      </section>
+
+      <section id="view-explore" class="view hidden" aria-labelledby="explore-title">
+        <div class="page-head"><div><h1 id="explore-title">Explorer</h1><p>Consulte as investigações do projeto, suas chamadas e relatórios.</p></div></div>
+        <div class="card"><div class="view-head"><div class="section-head"><span class="icon section-icon i-history" aria-hidden="true"></span><h2>Histórico de execuções</h2></div><button id="btn-explore-refresh" class="ghost" type="button">Atualizar</button></div>
+          <div class="field"><label for="explore-project">Projeto</label><select id="explore-project"></select></div><div id="explore-runs" class="results" aria-live="polite"><p class="muted">Selecione um projeto.</p></div></div>
+        <article id="explore-detail" class="card hidden"><div class="view-head"><h2 id="explore-detail-title">Execução</h2><button id="btn-explore-close" class="ghost" type="button">Fechar</button></div><p id="explore-detail-meta" class="muted"></p><h3>Chamadas de ferramentas</h3><div id="explore-detail-trail" class="results"></div><h3>Relatório</h3><pre id="explore-detail-report" class="log"></pre></article>
+      </section>
+
+      <section id="view-config" class="view hidden" aria-labelledby="config-title">
+        <div class="page-head"><div><h1 id="config-title">Configuração</h1><p>Conexões, modelos e preferências do servidor MCP.</p></div></div>
+        <div class="config-grid">
+          <section class="card api-connections"><div class="section-head"><h2>Chaves de API</h2></div>
+            <div class="api-key-grid">
+              <div class="field"><label for="openrouter-api-key">OpenRouter</label><input id="openrouter-api-key" type="password" autocomplete="off" spellcheck="false">
+                <div class="row api-key-actions"><button id="openrouter-key-test" type="button">Verificar chave</button><button id="openrouter-key-remove" class="ghost" type="button">Remover</button></div>
+                <p id="openrouter-key-status" class="hint" role="status"></p></div>
+              <div class="field"><label for="openai-api-key">OpenAI API</label><input id="openai-api-key" type="password" autocomplete="off" spellcheck="false">
+                <div class="row api-key-actions"><button id="openai-key-test" type="button">Verificar chave</button><button id="openai-key-remove" class="ghost" type="button">Remover</button></div>
+                <p id="openai-key-status" class="hint" role="status"></p></div>
+              <div class="field"><label for="anthropic-api-key">Anthropic API</label><input id="anthropic-api-key" type="password" autocomplete="off" spellcheck="false">
+                <div class="row api-key-actions"><button id="anthropic-key-test" type="button">Verificar chave</button><button id="anthropic-key-remove" class="ghost" type="button">Remover</button></div>
+                <p id="anthropic-key-status" class="hint" role="status"></p></div>
+            </div>
+          </section>
+          <section class="card"><div class="section-head"><span class="icon section-icon i-terminal" aria-hidden="true"></span><h2>ChatGPT pelo Codex</h2></div>
+            <p class="lead">Use sua conta ChatGPT no Codex CLI instalado nesta máquina.</p>
+            <p id="chatgpt-state" class="muted" role="status">Verificando…</p>
+            <div class="row account-actions"><button id="btn-chatgpt-connect" class="primary" type="button">Conectar conta ChatGPT</button>
+              <button id="btn-chatgpt-disconnect" class="ghost hidden" type="button">Desconectar</button>
+              <div id="chatgpt-pending" class="row hidden"><a id="chatgpt-auth-url" target="_blank" rel="noopener noreferrer">Abrir login da OpenAI</a>
+                <button id="btn-chatgpt-cancel" class="ghost" type="button">Cancelar</button></div>
+            </div>
+          </section>
+          <div class="stack">
+          <section class="card"><div class="section-head"><span class="icon section-icon i-terminal" aria-hidden="true"></span><h2>GitHub Copilot</h2></div><p class="lead">Conecte sua conta para usar o Copilot no enriquecimento e no Explorer.</p>
+            <div id="copilot-box" class="row"><span id="copilot-state" class="muted">Verificando…</span><button id="btn-copilot-connect" class="primary" type="button">Conectar Copilot</button><button id="btn-copilot-disconnect" class="ghost hidden" type="button">Desconectar</button></div>
+            <div id="copilot-device" class="inset hidden"><p>Informe o código na <a id="copilot-uri" href="#" target="_blank" rel="noopener">página de ativação</a>.</p><p class="device-code"><code id="copilot-code"></code></p><p id="copilot-poll" class="muted" role="status"></p></div></section>
+            <section class="card"><div class="section-head"><h2>Execução de comandos</h2></div><label class="checkbox"><input id="enable-exec" type="checkbox"> Habilitar a ferramenta <code>exec</code></label><p class="hint">Permite que o cliente MCP execute comandos do sistema no projeto.</p></section>
+          </div>
+          <section class="card"><div class="section-head"><h2>AWS Bedrock</h2></div><div class="form-grid"><div><label for="aws-region">Região AWS</label><input id="aws-region" type="text" placeholder="us-east-1"></div><div><label for="aws-access-key-id">Access Key ID</label><input id="aws-access-key-id" type="text" autocomplete="off"></div></div>
+            <div class="field"><label for="aws-secret-access-key">Secret Access Key</label><div class="query-line"><input id="aws-secret-access-key" type="password" autocomplete="off"><button id="btn-toggle-secret" class="ghost" type="button">Mostrar</button></div></div>
+            <div class="field"><label for="aws-session-token">Session Token <small>(opcional)</small></label><input id="aws-session-token" type="password" autocomplete="off"></div>
+            <div class="row"><button id="btn-test-aws" type="button">Testar conexão</button><span id="aws-test-result" class="muted" role="status"></span></div></section>
+          <section class="card config-models"><div class="view-head"><h2>Enriquecimento</h2><button id="btn-refresh-models" class="ghost" type="button">Recarregar modelos</button></div>
+            <label for="enrich-provider">Provedor</label><select id="enrich-provider"><option value="">Desligado</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI API</option><option value="anthropic">Anthropic API</option><option value="chatgpt">ChatGPT pelo Codex</option><option value="bedrock">AWS Bedrock</option><option value="copilot">GitHub Copilot</option><option value="mock">Simulação local</option></select>
+            <div class="field provider-model-field hidden"><label for="enrich-model-id">Modelo de enriquecimento</label><input id="enrich-model-id" list="enrich-model-id-list" spellcheck="false"><datalist id="enrich-model-id-list"></datalist></div>
+            <p id="models-status" class="muted" role="status"></p><div id="models-grid" class="models-grid"></div><details class="advanced"><summary>Orçamento por execução</summary><label for="budget">Limite em USD</label><input id="budget" type="number" step="0.01" min="0" placeholder="1.00"></details></section>
+          <section class="card"><div class="section-head"><h2>Modelo do Explorer</h2></div><div class="field"><label for="explorer-provider">Provedor</label><select id="explorer-provider"><option value="">Usar o do enriquecimento</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI API</option><option value="anthropic">Anthropic API</option><option value="chatgpt">ChatGPT pelo Codex</option><option value="bedrock">AWS Bedrock</option><option value="copilot">GitHub Copilot</option></select></div><div class="field" id="explorer-model-select-field"><label for="explorer-model">Modelo</label><select id="explorer-model"><option value="">—</option></select></div>
+            <div class="field hidden"><label for="explorer-model-id">Modelo do Explorer</label><input id="explorer-model-id" list="explorer-model-id-list" spellcheck="false"><datalist id="explorer-model-id-list"></datalist></div>
+            <p id="explorer-model-status" class="hint" role="status"></p></section>
+
+        </div>
+        <div class="save-bar"><div class="save-description">Arquivo de configuração <code id="env-path">~/.code-context/.env</code><small>Reinicie o servidor MCP após alterar modelos ou ferramentas.</small></div><button id="btn-save-config" class="primary" type="button">Salvar configuração</button><span id="config-save-result" role="status"></span></div>
+      </section>
+    </main>
+  </div>
+  <template id="profile-editor-template">
+    <form class="profile-editor">
+      <p class="model-line" data-profile-active></p>
+      <label class="field">Modelo de embeddings<select name="profile">
+        <option value="e5">E5 multilíngue · local</option>
+        <option value="granite">Granite · local</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="openai">OpenAI API</option>
+        <option value="custom" disabled>Perfil personalizado</option>
+      </select></label>
+      <p class="hint hidden" data-profile-custom>Este perfil foi configurado pela CLI. Escolha outro modelo para substituí-lo.</p>
+      <fieldset data-profile-remote class="profile-fields form-grid">
+        <legend>Configuração dos vetores</legend>
+        <label>Identificador do modelo<input type="text" name="model" maxlength="200" required spellcheck="false"></label>
+        <label>Dimensões<input type="number" name="dimensions" min="1" max="8192" required></label>
+        <label>Revisão do índice<input type="text" name="revision" maxlength="100" required spellcheck="false"></label>
+      </fieldset>
+      <fieldset data-profile-router class="profile-fields form-grid">
+        <legend>Opções do OpenRouter</legend>
+        <label>Formato de entrada<select name="protocol">
+          <option value="input-type">Tipo de entrada (query/passagem)</option><option value="plain">Texto simples</option><option value="e5">Prefixos E5</option>
+        </select></label>
+        <label>Modelo de reranking<input name="reranker" type="text" placeholder="Desligado" maxlength="200" spellcheck="false"></label>
+        <label class="checkbox"><input type="checkbox" name="codeStudio"> Usar a conexão do CodeStudio</label>
+      </fieldset>
+      <div class="row"><button type="submit">Salvar perfil</button><p class="feedback" data-profile-status role="status"></p></div>
+    </form>
+  </template>
+  <script type="module" src="/browser/main.js"></script>
+</body>
+</html>
